@@ -503,18 +503,27 @@ describe("public summary: only from the current data", () => {
   });
 
   it("a corrected result hides the old text at once and writes a new one", async () => {
-    const { tables, supabase } = await sharedCompletedMatch([3, 1]);
-    aiText("Seier for [LAG]\n\n[LAG] vant 3–1 mot [MOTSTANDER], og det ble sluttresultatet i kampen.");
-    await refreshPublicSummary(supabase, MATCH_ID);
+    // The share guard only accepts a strictly later generation timestamp.
+    // Both mock generations can complete in the same real millisecond.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date("2026-10-26T12:00:00Z"));
+      const { tables, supabase } = await sharedCompletedMatch([3, 1]);
+      aiText("Seier for [LAG]\n\n[LAG] vant 3–1 mot [MOTSTANDER], og det ble sluttresultatet i kampen.");
+      await refreshPublicSummary(supabase, MATCH_ID);
 
-    Object.assign(tables.matches[0], { score_for: 2 });
-    expect((await getPublicMatchShare(supabase, DEVICE_TOKEN))?.summary).toEqual({ status: "pending", text: null, generatedAt: null });
+      Object.assign(tables.matches[0], { score_for: 2 });
+      expect((await getPublicMatchShare(supabase, DEVICE_TOKEN))?.summary).toEqual({ status: "pending", text: null, generatedAt: null });
 
-    aiText("Seier for [LAG]\n\n[LAG] vant 2–1 mot [MOTSTANDER], og det ble sluttresultatet i kampen.");
-    await refreshPublicSummary(supabase, MATCH_ID);
-    const view = await getPublicMatchShare(supabase, DEVICE_TOKEN);
-    expect(view?.summary?.status).toBe("ready");
-    expect(view?.summary?.text).toContain("2–1");
+      vi.setSystemTime(new Date("2026-10-26T12:00:01Z"));
+      aiText("Seier for [LAG]\n\n[LAG] vant 2–1 mot [MOTSTANDER], og det ble sluttresultatet i kampen.");
+      await refreshPublicSummary(supabase, MATCH_ID);
+      const view = await getPublicMatchShare(supabase, DEVICE_TOKEN);
+      expect(view?.summary?.status).toBe("ready");
+      expect(view?.summary?.text).toContain("2–1");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("a text written while the result was corrected is dropped, never stored as current", async () => {
