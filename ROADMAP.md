@@ -8,10 +8,10 @@ Oppdatert 2026-12-06. Kilden er [roadmap/roadmap.json](roadmap/roadmap.json); re
 
 | | Antall |
 | :- | -: |
-| Oppføringer totalt | 309 |
+| Oppføringer totalt | 311 |
 | Ferdige (`completed`) | 134 |
-| Åpne vedtatte (`committed`) | 143 |
-| Til vurdering (`considering`) | 27 |
+| Åpne vedtatte (`committed`) | 144 |
+| Til vurdering (`considering`) | 28 |
 | Utsatt (`deferred`) | 5 |
 | Må verifiseres | 18 |
 | Offentlig synlige | 22 |
@@ -46,6 +46,7 @@ Vedtatte oppgaver som ikke er ferdige, sortert etter prioritet. Initiativer med 
 | WEB-01j | P1 | ikke startet | Promofilm på nettsiden |  |
 | WEB-01l | P1 | ikke startet | Juridiske avklaringer før offentlig lansering av nettsiden |  |
 | WEB-01m | P1 | til review | Nettsiden oppdateres for tidligere PWA-besøkende |  |
+| WEB-01n | P1 | ikke startet | Til appen: tilpass inngangen for desktop-brukere |  |
 | BRAND-01g | P2 | ikke startet | Vurder øvrig markedsføringsmateriell |  |
 | WEB-01b | P2 | pågår | FairPlayr-branding på nettsiden |  |
 | WEB-01c | P2 | ikke startet | Kontaktinformasjon |  |
@@ -244,6 +245,7 @@ Ideer og muligheter. Ikke vedtatt; endres bare til `committed` med dokumentert b
 | OFF-09 | P2 | Tidsgrense for forlatt kamp som blokkerer oppdateringer | INIT-OFFLINE |
 | OFF-14 | P2 | Testmiljø for installert PWA bak Vercel Authentication | INIT-OFFLINE |
 | OFF-15 | P2 | Kamp og Historikk uten nett | INIT-OFFLINE |
+| SPOND-COMPAT-01 | P2 | Tom Spond-arrangements-ID må avvises før direkteoppslag | INIT-SPOND |
 | STAB-12 | P2 | E2E-testen for oppsettrekkefølgen forventer ikke «Del kampen» | INIT-DEVEX |
 | BRAND-01j | P3 | SVG-favicon | BRAND-01 |
 | C3-F4 | P3 | Sette draktnummer i appen | INIT-TEAM |
