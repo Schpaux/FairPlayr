@@ -123,6 +123,10 @@ export async function getMatchShare(
   matchId: string
 ): Promise<{ share: MatchShareItem | null; summaryNeeded: boolean }> {
   const match = await getMatchById(supabase, userId, matchId);
+  // SPORT-01 pilot: handball matches are not shared publicly.
+  if (match.sport === "handball") {
+    return { share: null, summaryNeeded: false };
+  }
   const row = await readShareRow(supabase, matchId);
 
   return {
@@ -183,6 +187,16 @@ export async function saveMatchShare(
 ): Promise<{ share: MatchShareItem | null; summaryNeeded: boolean }> {
   const match = await getMatchById(supabase, userId, matchId);
   const settings = normalizeShareSettings(input);
+
+  // SPORT-01 pilot: a handball match cannot be shared (the database refuses
+  // it too). Turning sharing off is always allowed.
+  if (match.sport === "handball" && isShareEnabled(settings)) {
+    throw new IntegrationError(
+      "SHARE_NOT_AVAILABLE",
+      "Deling er ikke tilgjengelig for håndballkamper ennå.",
+      409
+    );
+  }
 
   if (!isShareEnabled(settings)) {
     const { error } = await supabase.from("match_shares").delete().eq("match_id", matchId);

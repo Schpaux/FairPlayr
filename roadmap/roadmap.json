@@ -1,7 +1,7 @@
 {
   "$schema": "./roadmap.schema.json",
   "schema_version": 1,
-  "updated": "2026-10-30",
+  "updated": "2026-12-06",
   "description": "FairPlayr roadmap: eneste kilde for utviklingshistorikk, vedtatt arbeid og ideer. Rediger her, kjør `npm run roadmap:render` og `npm run roadmap:check`. Se roadmap/README.md.",
   "missing_sources": [
     {
@@ -10118,6 +10118,180 @@
         }
       ],
       "updated": "2026-10-30"
+    },
+    {
+      "id": "SPORT-01",
+      "type": "initiative",
+      "title": "Håndballpilot: 6-er med FairPlayrs kampflyt",
+      "summary": "Første håndballpilot. Idrett velges på laget (fotball eller håndball, kan rettes til lagets første lagrede kamp og er låst etter det); lag og kamper uten idrett leses som fotball. Ett register i koden for formater, standardlengder, posisjoner og banetype per idrett; håndball har bare 6-er (MV + VK, VB, HB, HK og strek, med midtback som alternativ), 2 × 20 som forslag. Kampen lagrer idrett, format og faktisk kamplengde, og oppsett, gjenoppretting, historikk og synk forstår dem. Gjenbruker klokke, benk, raske bytter, angre og spilletidsmotoren på en håndballbane med «avkast»; treneren styrer klokka, målvakten har fast plass og byttes manuelt. Spond-importen gir kampen lagets idrett og leser aldri idrett fra Spond. Offentlig deling og AI-rapport er skjult og sperret for håndball i piloten. En database uten håndballstøtte nekter kampen, som da blir liggende lokalt med synkstatus og synkes én gang når skjemaet er på plass.",
+      "rationale": "Et konkret pilotlag i håndball trenger rettferdig spilletid på samme måte som fotballagene, uten en egen app.",
+      "category": "match-live",
+      "decision": "committed",
+      "status": "in_review",
+      "priority": "P1",
+      "origin": "owner_decision",
+      "dates": {
+        "created": "2026-12-06",
+        "started": "2026-12-06"
+      },
+      "verification": "none",
+      "related": [
+        "SPORT-02",
+        "SPORT-03",
+        "SPORT-04",
+        "SPORT-05",
+        "MATCH-15"
+      ],
+      "sources": [
+        {
+          "type": "owner_decision",
+          "ref": "Produkteiers oppdrag SPORT-01, håndballpilot 6-er (2026-12-06)"
+        },
+        {
+          "type": "owner_decision",
+          "ref": "Produkteiers GO for SPORT-01 (2026-12-06)",
+          "note": "Avklaringer: 6-er-oppstilling, banepalett, ingen deling eller AI-rapport, låst idrett, lokal migreringstest, synkstatus før utrulling"
+        },
+        {
+          "type": "migration",
+          "ref": "supabase/migrations/20261206120000_sport_handball_pilot.sql",
+          "note": "Additiv; testet bare i lokal Postgres-container, ikke kjørt mot Supabase"
+        },
+        {
+          "type": "review_patch",
+          "ref": "fairplayr-sport01-review.patch"
+        }
+      ],
+      "uncertainty": "Ikke committet eller deployet. Kamplengden lagres på kampen som før (runtime_state på serveren, oppsettet og live-tilstanden lokalt), ikke i egne kolonner. Migreringen må kjøres med egen godkjenning før innloggede trenere kan synke håndballkamper; til da blir slike kamper liggende på enheten med synkstatus.",
+      "updated": "2026-12-06",
+      "changelog": [
+        {
+          "date": "2026-12-06",
+          "note": "Registrert som committed etter produkteiers GO. 4-er, 5-er og 7-er, utvisning og timeout, offentlig rapport og deling og Håndball Live kommer i neste leveranse (SPORT-02 til SPORT-05). Prioritetene på SPORT-02 til SPORT-05 og MATCH-15 er Claudes forslag (P2) til produkteier har satt dem."
+        }
+      ]
+    },
+    {
+      "id": "SPORT-02",
+      "type": "feature",
+      "parent": "SPORT-01",
+      "title": "Flere håndballformater: 4-er, 5-er og 7-er",
+      "summary": "Utvide håndballregisteret med 4-er, 5-er og 7-er (posisjoner, standardlengder og oppstillinger), uten generell regeleditor.",
+      "category": "setup",
+      "decision": "committed",
+      "status": "not_started",
+      "priority": "P2",
+      "origin": "owner_decision",
+      "dates": {
+        "created": "2026-12-06"
+      },
+      "sources": [
+        {
+          "type": "owner_decision",
+          "ref": "Produkteiers GO for SPORT-01 (2026-12-06)",
+          "note": "Kommer i neste leveranse"
+        }
+      ],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "SPORT-03",
+      "type": "feature",
+      "parent": "SPORT-01",
+      "title": "Utvisning og timeout i håndball",
+      "summary": "Støtte for personlig utvisning og lag-timeout. I piloten styrer treneren klokka og byttene manuelt, og appen fjerner aldri en plass på banen automatisk.",
+      "category": "match-live",
+      "decision": "committed",
+      "status": "not_started",
+      "priority": "P2",
+      "origin": "owner_decision",
+      "dates": {
+        "created": "2026-12-06"
+      },
+      "sources": [
+        {
+          "type": "owner_decision",
+          "ref": "Produkteiers GO for SPORT-01 (2026-12-06)",
+          "note": "Kommer i neste leveranse"
+        }
+      ],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "SPORT-04",
+      "type": "feature",
+      "parent": "SPORT-01",
+      "title": "Offentlig rapport og deling for håndball",
+      "summary": "Offentlig deling og AI-rapport for håndballkamper. Sperret i piloten (i appen, i API-et og i databasen).",
+      "category": "sharing",
+      "decision": "committed",
+      "status": "not_started",
+      "priority": "P2",
+      "origin": "owner_decision",
+      "dates": {
+        "created": "2026-12-06"
+      },
+      "related": [
+        "INIT-SHARING",
+        "INIT-AI"
+      ],
+      "sources": [
+        {
+          "type": "owner_decision",
+          "ref": "Produkteiers GO for SPORT-01 (2026-12-06)",
+          "note": "Kommer i neste leveranse"
+        }
+      ],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "SPORT-05",
+      "type": "feature",
+      "parent": "SPORT-01",
+      "title": "Håndball Live",
+      "summary": "Live-visning for håndball tilsvarende fotball (offentlig live-side).",
+      "category": "sharing",
+      "decision": "committed",
+      "status": "not_started",
+      "priority": "P2",
+      "origin": "owner_decision",
+      "dates": {
+        "created": "2026-12-06"
+      },
+      "sources": [
+        {
+          "type": "owner_decision",
+          "ref": "Produkteiers GO for SPORT-01 (2026-12-06)",
+          "note": "Kommer i neste leveranse"
+        }
+      ],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "MATCH-15",
+      "type": "bug",
+      "parent": "INIT-LIVE",
+      "title": "Bytte eller mål rett etter at klokka startes igjen får for tidlig hendelsestid",
+      "summary": "Etter en pause bruker kampskjermen et tidspunkt fra før pausen helt til neste klokketikk (omtrent ett sekund, lenger på iOS med strupede tidtakere). Et bytte eller mål i det vinduet får minutt og tidspunkt som er pausens lengde for tidlig i hendelseslisten. Spilletiden påvirkes ikke. Gjelder både fotball og håndball og fantes før SPORT-01. Funnet i e2e-testen for håndballpiloten (bytte rett etter at klokka ble startet igjen ble lagret som minutt 2 i stedet for 6). Rettes i egen patch: klokka bør oppdatere tidspunktet når den startes igjen, eller hendelsestiden bør regnes fra Date.now().",
+      "category": "match-live",
+      "decision": "considering",
+      "status": "not_started",
+      "priority": "P2",
+      "origin": "claude_proposal",
+      "dates": {
+        "created": "2026-12-06"
+      },
+      "related": [
+        "SPORT-01"
+      ],
+      "sources": [
+        {
+          "type": "review_patch",
+          "ref": "fairplayr-sport01-review.patch",
+          "note": "Funnet under e2e-test av SPORT-01"
+        }
+      ],
+      "updated": "2026-12-06"
     }
   ]
 }

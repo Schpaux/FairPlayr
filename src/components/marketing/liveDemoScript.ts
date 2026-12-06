@@ -177,6 +177,7 @@ export function demoFrame(rawT: number): DemoFrame {
   const subMinute = Math.floor((DEMO_START_CLOCK + DEMO_BEATS.substitute) / 60) + 1;
 
   const model: LiveScreenModel = {
+    sport: "football",
     status: "running",
     phase: "first_half",
     halves: 2,

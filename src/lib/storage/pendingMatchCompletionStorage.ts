@@ -57,7 +57,16 @@ export interface PendingMatchCompletion {
    * (idempotently, with `matchId`) before the completion is sent.
    */
   needsCreate?: boolean;
+  /**
+   * SPORT-01: the server cannot store this match yet (a handball match before
+   * the database supports handball). Shown in History; the match is sent
+   * again on the usual retries and the record is cleared once it is stored.
+   */
+  waitingFor?: "sport_support";
 }
+
+/** SPORT-01: the API's answer when the database cannot store the match's sport. */
+export const SPORT_NOT_SUPPORTED_CODE = "SPORT_NOT_SUPPORTED";
 
 type PendingMap = Record<string, PendingMatchCompletion>;
 
@@ -94,7 +103,8 @@ function isPendingMatchCompletion(value: unknown): value is PendingMatchCompleti
     typeof body.scoreAgainst === "number" &&
     (record.userId === undefined || typeof record.userId === "string") &&
     (record.info === undefined || isPendingMatchInfo(record.info)) &&
-    (record.needsCreate === undefined || typeof record.needsCreate === "boolean")
+    (record.needsCreate === undefined || typeof record.needsCreate === "boolean") &&
+    (record.waitingFor === undefined || record.waitingFor === "sport_support")
   );
 }
 

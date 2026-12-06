@@ -1,4 +1,5 @@
-import { fetchOrNull, readErrorMessage } from "@/lib/utils/fetchOrNull";
+import { fetchOrNull, readApiError } from "@/lib/utils/fetchOrNull";
+import { sportOfFormat } from "@/domain/sport";
 import { getStoredMatchSetup, markServerMatchCreated, markServerMatchStarted } from "@/lib/storage/matchStorage";
 import type { PendingMatchInfo } from "@/lib/storage/pendingMatchCompletionStorage";
 import { syncStoredMatchShare } from "@/lib/match/matchShareSync";
@@ -14,7 +15,8 @@ import { syncStoredMatchShare } from "@/lib/match/matchShareSync";
 export type ServerMatchCreateResult =
   | { status: "created" }
   | { status: "offline" }
-  | { status: "failed"; message: string | null };
+  /** `code` is the API's errorCode, e.g. SPORT_NOT_SUPPORTED (SPORT-01). */
+  | { status: "failed"; message: string | null; code?: string | null };
 
 export interface ServerMatchCreateInput extends PendingMatchInfo {
   matchId: string;
@@ -57,6 +59,8 @@ async function sendCreate(input: ServerMatchCreateInput): Promise<ServerMatchCre
       startsAt: input.startsAt,
       startedAt: input.startsAt,
       format: input.format,
+      // SPORT-01: stated with the format; the server refuses a mismatch.
+      sport: sportOfFormat(input.format),
       reportEnabled: input.reportEnabled,
       status: input.status,
     }),
@@ -67,7 +71,8 @@ async function sendCreate(input: ServerMatchCreateInput): Promise<ServerMatchCre
   }
 
   if (!response.ok) {
-    return { status: "failed", message: await readErrorMessage(response) };
+    const { code, message } = await readApiError(response);
+    return { status: "failed", message, code };
   }
 
   return { status: "created" };

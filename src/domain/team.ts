@@ -1,3 +1,5 @@
+import { DEFAULT_SPORT, type Sport } from "@/domain/sport";
+
 export interface Player {
   id: string;
   name: string;
@@ -14,6 +16,11 @@ export interface Player {
 export interface Team {
   id: string;
   name: string;
+  /**
+   * SPORT-01: the team's sport, chosen when the team is created. Missing on
+   * teams stored before SPORT-01, which are football (`getTeamSport`).
+   */
+  sport?: Sport;
   players: Player[];
   createdAt: string;
   updatedAt: string;
@@ -35,16 +42,43 @@ function createId() {
   return `id-${Date.now()}-${Math.random().toString(36).slice(2, 11)}`;
 }
 
-export function createTeam(name: string): Team {
+/** The team's sport; a team stored before SPORT-01 is football. */
+export function getTeamSport(team: Pick<Team, "sport"> | null | undefined): Sport {
+  return team?.sport === "handball" ? "handball" : DEFAULT_SPORT;
+}
+
+export function createTeam(name: string, sport: Sport = DEFAULT_SPORT): Team {
   const timestamp = nowIso();
   const normalizedName = normalizeWhitespace(name);
 
   return {
     id: createId(),
     name: normalizedName,
+    sport,
     players: [],
     createdAt: timestamp,
     updatedAt: timestamp,
+  };
+}
+
+/**
+ * SPORT-01 pilot: the sport may be corrected only until the team's first
+ * saved match. After that it is locked, so the team's matches, defaults and
+ * history never disagree about the sport. Old matches keep their own sport.
+ */
+export function setTeamSport(team: Team, sport: Sport, hasSavedMatch: boolean): Team {
+  if (getTeamSport(team) === sport) {
+    return team;
+  }
+
+  if (hasSavedMatch) {
+    throw new Error("TEAM_SPORT_LOCKED");
+  }
+
+  return {
+    ...team,
+    sport,
+    updatedAt: nowIso(),
   };
 }
 

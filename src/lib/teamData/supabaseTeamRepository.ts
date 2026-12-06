@@ -1,13 +1,38 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Player, Team } from "@/domain/team";
+import type { Sport } from "@/domain/sport";
+import { isMissingSportColumnError } from "@/lib/supabase/sportColumn";
 import type { TeamRepository } from "@/lib/teamData/types";
 import { ensureUserProfile } from "@/lib/supabase/profile";
 
 interface TeamRow {
   id: string;
   name: string;
+  /** SPORT-01: missing when the database does not have the column yet. */
+  sport?: string | null;
   created_at: string;
   updated_at: string;
+}
+
+/**
+ * SPORT-01: teams are read with their sport. A database without the column
+ * (the migration not applied yet) is read without it, so football teams
+ * keep working; their sport is then the default, football.
+ */
+const TEAM_SELECT = "id, name, sport, created_at, updated_at";
+const TEAM_SELECT_LEGACY = "id, name, created_at, updated_at";
+
+/** Thrown when a handball team is saved to a database without sport support. */
+export const SPORT_NOT_SUPPORTED = "SPORT_NOT_SUPPORTED";
+export const TEAM_SPORT_LOCKED = "TEAM_SPORT_LOCKED";
+
+
+async function withTeamSportFallback<T>(
+  run: (columns: string) => PromiseLike<{ data: T | null; error: { code?: string; message: string } | null }>
+): Promise<{ data: T | null; error: { code?: string; message: string } | null }> {
+  const first = await run(TEAM_SELECT);
+  if (!isMissingSportColumnError(first.error)) return first;
+  return run(TEAM_SELECT_LEGACY);
 }
 
 interface TeamMemberRow {
@@ -50,6 +75,7 @@ function toTeam(row: TeamRow, players: PlayerRow[]): Team {
   return {
     id: row.id,
     name: row.name,
+    sport: row.sport === "handball" ? "handball" : "football",
     players: players.map(toPlayer),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -75,12 +101,14 @@ async function getTeamsByIds(supabase: SupabaseClient, teamIds: string[]): Promi
     return [];
   }
 
-  const { data, error } = await supabase
-    .from("teams")
-    .select("id, name, created_at, updated_at")
-    .in("id", teamIds)
-    .order("created_at", { ascending: true })
-    .returns<TeamRow[]>();
+  const { data, error } = await withTeamSportFallback<TeamRow[]>((columns) =>
+    supabase
+      .from("teams")
+      .select(columns)
+      .in("id", teamIds)
+      .order("created_at", { ascending: true })
+      .returns<TeamRow[]>()
+  );
 
   if (error) {
     throw new Error(error.message);
@@ -156,11 +184,9 @@ async function readCloudTeam(
   supabase: SupabaseClient,
   teamId: string
 ): Promise<Team | null> {
-  const { data: teamRow, error: teamError } = await supabase
-    .from("teams")
-    .select("id, name, created_at, updated_at")
-    .eq("id", teamId)
-    .maybeSingle<TeamRow>();
+  const { data: teamRow, error: teamError } = await withTeamSportFallback<TeamRow>((columns) =>
+    supabase.from("teams").select(columns).eq("id", teamId).maybeSingle<TeamRow>()
+  );
 
   if (teamError) {
     throw new Error(teamError.message);
@@ -229,25 +255,42 @@ export function createSupabaseTeamRepository({
 
       return persistActiveTeamId(supabase, userId, teamId);
     },
-    async createTeam(name) {
+    async createTeam(name, options) {
       await ensureUserProfile({
         supabase,
         userId,
         userEmail,
       });
 
-      const { data: teamRow, error: teamError } = await supabase
-        .from("teams")
-        .insert({
-          name,
-          owner_id: userId,
-          default_match_format: "5v5",
-        })
-        .select("id, name, created_at, updated_at")
-        .single<TeamRow>();
+      const sport: Sport = options?.sport === "handball" ? "handball" : "football";
+      // SPORT-01: a football team is inserted exactly as before (the column
+      // default is football), so it also works before the migration. A
+      // handball team names its sport and is refused as a whole when the
+      // database cannot store it: it is never created as a football team.
+      const { data: teamRow, error: teamError } =
+        sport === "handball"
+          ? await supabase
+              .from("teams")
+              .insert({ name, owner_id: userId, default_match_format: "hb6", sport })
+              .select(TEAM_SELECT)
+              .single<TeamRow>()
+          : await withTeamSportFallback<TeamRow>((columns) =>
+              supabase
+                .from("teams")
+                .insert({ name, owner_id: userId, default_match_format: "5v5" })
+                .select(columns)
+                .single<TeamRow>()
+            );
 
       if (teamError) {
+        if (sport === "handball" && isMissingSportColumnError(teamError)) {
+          throw new Error(SPORT_NOT_SUPPORTED);
+        }
         throw new Error(teamError.message);
+      }
+
+      if (!teamRow) {
+        throw new Error("Team was not created.");
       }
 
       const { error: membershipError } = await supabase.from("team_members").insert({
@@ -306,6 +349,36 @@ export function createSupabaseTeamRepository({
         .eq("owner_id", userId);
 
       if (error) {
+        throw new Error(error.message);
+      }
+
+      const next = await readCloudTeam(supabase, teamId);
+
+      if (!next) {
+        throw new Error("Team not found.");
+      }
+
+      return next;
+    },
+    async setTeamSport(teamId, sport, context) {
+      // SPORT-01: locked after the first saved match. The device's knowledge
+      // is checked here; the database refuses a change once the team has a
+      // match row (trigger in the SPORT-01 migration).
+      if (context.hasSavedMatch) {
+        const current = await readCloudTeam(supabase, teamId);
+        if (current?.sport !== sport) throw new Error(TEAM_SPORT_LOCKED);
+        return current;
+      }
+
+      const { error } = await supabase
+        .from("teams")
+        .update({ sport, default_match_format: sport === "handball" ? "hb6" : "5v5" })
+        .eq("id", teamId)
+        .eq("owner_id", userId);
+
+      if (error) {
+        if (isMissingSportColumnError(error)) throw new Error(SPORT_NOT_SUPPORTED);
+        if (/TEAM_SPORT_LOCKED/.test(error.message)) throw new Error(TEAM_SPORT_LOCKED);
         throw new Error(error.message);
       }
 

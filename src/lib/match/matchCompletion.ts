@@ -1,5 +1,5 @@
 import { endLiveMatch, type LiveMatchState } from "@/domain/liveMatch";
-import { fetchOrNull, readErrorMessage } from "@/lib/utils/fetchOrNull";
+import { fetchOrNull, readApiError } from "@/lib/utils/fetchOrNull";
 import { generateMatchName } from "@/lib/utils/matchName";
 import { createServerMatch } from "@/lib/match/matchServerCreate";
 import { getStoredLiveMatch } from "@/lib/storage/liveMatchStorage";
@@ -13,12 +13,13 @@ import {
   clearPendingMatchCompletion,
   getPendingMatchCompletion,
   savePendingMatchCompletion,
+  SPORT_NOT_SUPPORTED_CODE,
   type MatchCompletionBody,
   type PendingMatchCompletion,
 } from "@/lib/storage/pendingMatchCompletionStorage";
 
 /** Stored with the completion: who it belongs to and how to create its row. */
-export type MatchCompletionContext = Pick<PendingMatchCompletion, "userId" | "info" | "needsCreate">;
+export type MatchCompletionContext = Pick<PendingMatchCompletion, "userId" | "info" | "needsCreate" | "waitingFor">;
 
 export type MatchCompletionResult =
   | { status: "completed" }
@@ -199,9 +200,13 @@ async function sendMatchCompletion(
       userId: stored?.userId ?? context.userId,
       info: stored?.info ?? context.info,
       needsCreate: stored ? stored.needsCreate : context.needsCreate,
+      // SPORT-01: stays shown as waiting while this retry is in flight.
+      waitingFor: stored?.waitingFor ?? context.waitingFor,
     }),
   };
   let persisted = trackSaved(record, savePendingMatchCompletion(record));
+  // The record as stored now (the create may have changed it).
+  let current = record;
 
   // MATCH-13: a match this device started without a planned match may have
   // no server row yet. It is created with the same id first; the server
@@ -219,11 +224,14 @@ async function sendMatchCompletion(
     }
 
     if (created.status === "failed") {
+      // SPORT-01: nothing was stored on the server; the match stays here,
+      // marked as waiting for server support, and is sent again later.
+      persisted = markFailure(record, created.code, persisted);
       return { status: "failed", message: created.message, persisted };
     }
 
-    const createdRecord = { ...record, needsCreate: false };
-    persisted = trackSaved(createdRecord, savePendingMatchCompletion(createdRecord));
+    current = { ...withoutWaiting(record), needsCreate: false };
+    persisted = trackSaved(current, savePendingMatchCompletion(current));
   }
 
   const response = await fetchOrNull(`/api/matches/${encodeURIComponent(matchId)}`, {
@@ -241,7 +249,9 @@ async function sendMatchCompletion(
   }
 
   if (!response.ok) {
-    return { status: "failed", message: await readErrorMessage(response), persisted };
+    const { code, message } = await readApiError(response);
+    persisted = markFailure(current, code, persisted);
+    return { status: "failed", message, persisted };
   }
 
   // The stored setup's end goes first: while it is kept and the pending record
@@ -250,6 +260,22 @@ async function sendMatchCompletion(
   clearPendingMatchCompletion(matchId);
   unsaved.delete(matchId);
   return { status: "completed" };
+}
+
+/**
+ * SPORT-01: after a failed send, the record says whether it waits for the
+ * server to support the sport. Any other failure clears that mark, so the
+ * match is not shown as waiting for handball support when it is not.
+ */
+function markFailure(record: PendingMatchCompletion, code: string | null | undefined, persisted: boolean): boolean {
+  if (code === SPORT_NOT_SUPPORTED_CODE) {
+    return trackSaved(record, markWaitingForSportSupport(record));
+  }
+  if (record.waitingFor) {
+    const cleared = withoutWaiting(record);
+    return trackSaved(cleared, savePendingMatchCompletion(cleared));
+  }
+  return persisted;
 }
 
 /**
@@ -266,6 +292,16 @@ export async function retryPendingMatchCompletion(
   }
 
   return submitMatchCompletion(matchId, pending.body, pending.endedAt, pending);
+}
+
+function markWaitingForSportSupport(record: PendingMatchCompletion): boolean {
+  return savePendingMatchCompletion({ ...record, waitingFor: "sport_support" });
+}
+
+function withoutWaiting(record: PendingMatchCompletion): PendingMatchCompletion {
+  const { waitingFor: _waitingFor, ...rest } = record;
+  void _waitingFor;
+  return rest;
 }
 
 function withoutUndefined<T extends Record<string, unknown>>(value: T): Partial<T> {

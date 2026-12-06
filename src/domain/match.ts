@@ -2,9 +2,14 @@
  * Match domain — types and pure functions.
  *
  * Single source of truth for match setup + lineup configuration.
+ *
+ * SPORT-01: "hb6" is handball 6-er (five court players and a goalkeeper).
+ * Which sport offers which format lives in `src/domain/sport.ts`.
  */
 
-export type MatchFormat = "3v3" | "5v5" | "7v7" | "9v9" | "11v11";
+import { sportOfFormat, type HandballPosition, type Sport } from "@/domain/sport";
+
+export type MatchFormat = "3v3" | "5v5" | "7v7" | "9v9" | "11v11" | "hb6";
 
 export type MatchDurationPresetId =
   | "2x10"
@@ -18,6 +23,8 @@ export interface FieldSlot {
   label: string;
   x: number;
   y: number;
+  /** Handball only: the position, labelled from messages (`positions.*`). */
+  position?: HandballPosition;
 }
 
 export interface FormationPreset {
@@ -40,6 +47,7 @@ export const FORMAT_FIELD_COUNT: Record<MatchFormat, number> = {
   "7v7": 7,
   "9v9": 9,
   "11v11": 11,
+  hb6: 6,
 };
 
 export const ALL_FORMATS: readonly MatchFormat[] = [
@@ -48,6 +56,7 @@ export const ALL_FORMATS: readonly MatchFormat[] = [
   "7v7",
   "9v9",
   "11v11",
+  "hb6",
 ];
 
 export const MATCH_DURATION_PRESETS: Record<
@@ -74,6 +83,7 @@ export const FORMAT_DEFAULT_DURATION_PRESET: Record<
   "7v7": "2x20",
   "9v9": "2x25",
   "11v11": "2x30",
+  hb6: "2x20",
 };
 
 const FORMATION_PRESETS: Record<MatchFormat, FormationPreset[]> = {
@@ -232,11 +242,47 @@ const FORMATION_PRESETS: Record<MatchFormat, FormationPreset[]> = {
       ],
     },
   ],
+  // SPORT-01: handball 6-er. The goalkeeper (MV) is the first slot, as in
+  // football, so keeper rules (never suggested, "K" marker) carry over. The
+  // team attacks upwards: wings and pivot nearest the opponent's goal area,
+  // backs behind them. Both are suggestions; the coach places players freely.
+  hb6: [
+    {
+      id: "hb6-wings-backs-pivot",
+      shape: "2-1-2",
+      slots: [
+        { id: "hb6-gk", label: "MV", position: "gk", x: 50, y: 86 },
+        { id: "hb6-lw", label: "VK", position: "lw", x: 12, y: 30 },
+        { id: "hb6-lb", label: "VB", position: "lb", x: 30, y: 54 },
+        { id: "hb6-rb", label: "HB", position: "rb", x: 70, y: 54 },
+        { id: "hb6-rw", label: "HK", position: "rw", x: 88, y: 30 },
+        { id: "hb6-pivot", label: "ST", position: "pivot", x: 50, y: 30 },
+      ],
+    },
+    {
+      id: "hb6-wings-three-backs",
+      shape: "2-3",
+      slots: [
+        { id: "hb6-gk", label: "MV", position: "gk", x: 50, y: 86 },
+        { id: "hb6-lw", label: "VK", position: "lw", x: 12, y: 30 },
+        { id: "hb6-lb", label: "VB", position: "lb", x: 26, y: 54 },
+        { id: "hb6-cb", label: "MB", position: "cb", x: 50, y: 54 },
+        { id: "hb6-rb", label: "HB", position: "rb", x: 74, y: 54 },
+        { id: "hb6-rw", label: "HK", position: "rw", x: 88, y: 30 },
+      ],
+    },
+  ],
 };
 
 export interface MatchConfig {
   id: string;
   teamId: string;
+  /**
+   * SPORT-01: the sport this match is played in. Set on every new match;
+   * missing on matches stored before SPORT-01, which are football (read it
+   * with `getMatchSport`).
+   */
+  sport?: Sport;
   format: MatchFormat;
   reportEnabled: boolean;
   formationId: string;
@@ -387,8 +433,10 @@ export function createMatchSetup(
   return {
     id: generateId(),
     teamId,
+    sport: sportOfFormat(format),
     format,
-    reportEnabled: true,
+    // SPORT-01 pilot: the AI report is written for football; off for handball.
+    reportEnabled: sportOfFormat(format) !== "handball",
     formationId: formation.id,
     duration: createDurationFromPreset(getDefaultDurationPreset(format)),
     selectedPlayerIds: [],
@@ -412,22 +460,33 @@ export interface MatchSetupPrefs {
  */
 export function createMatchSetupWithPrefs(
   teamId: string,
-  prefs: MatchSetupPrefs
+  prefs: MatchSetupPrefs,
+  /**
+   * SPORT-01: the team's sport. Omitted means football, as before. Prefs that
+   * belong to another sport (a format of the other sport) are ignored, so a
+   * handball team never gets a football format and the reverse.
+   */
+  sport?: Sport
 ): MatchConfig {
-  const format: MatchFormat = prefs.format ?? "5v5";
+  const fallbackFormat: MatchFormat = sport === "handball" ? "hb6" : "5v5";
+  const prefsMatchSport =
+    !prefs.format || sport === undefined || sportOfFormat(prefs.format) === sport;
+  const format: MatchFormat = (prefsMatchSport ? prefs.format : undefined) ?? fallbackFormat;
   const now = nowIso();
   const formations = getFormationPresets(format);
   const formation =
-    (prefs.formationId ? formations.find((f) => f.id === prefs.formationId) : null) ??
+    (prefsMatchSport && prefs.formationId ? formations.find((f) => f.id === prefs.formationId) : null) ??
     formations[0];
   const presetId: MatchDurationPresetId =
-    prefs.durationPresetId ?? getDefaultDurationPreset(format);
+    (prefsMatchSport ? prefs.durationPresetId : undefined) ?? getDefaultDurationPreset(format);
 
   return {
     id: generateId(),
     teamId,
+    sport: sportOfFormat(format),
     format,
-    reportEnabled: true,
+    // SPORT-01 pilot: the AI report is written for football; off for handball.
+    reportEnabled: sportOfFormat(format) !== "handball",
     formationId: formation.id,
     duration: createDurationFromPreset(presetId),
     selectedPlayerIds: [],
@@ -439,6 +498,11 @@ export function createMatchSetupWithPrefs(
 }
 
 export function setReportEnabled(setup: MatchConfig, enabled: boolean): MatchConfig {
+  // SPORT-01 pilot: no AI report for handball.
+  if (enabled && sportOfFormat(setup.format) === "handball") {
+    return setup.reportEnabled ? withUpdatedConfig(setup, { reportEnabled: false }) : setup;
+  }
+
   if (setup.reportEnabled === enabled) {
     return setup;
   }
@@ -468,7 +532,9 @@ export function setMatchFormat(setup: MatchConfig, format: MatchFormat): MatchCo
   });
 
   return withUpdatedConfig(setup, {
+    sport: sportOfFormat(format),
     format,
+    ...(sportOfFormat(format) === "handball" ? { reportEnabled: false } : {}),
     formationId: formation.id,
     duration: createDurationFromPreset(getDefaultDurationPreset(format)),
     startingPlayerIds: nextStarting,

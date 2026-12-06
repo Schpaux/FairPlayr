@@ -4,7 +4,8 @@ import {
   type LiveMatchState,
   type MatchClockBasis,
 } from "@/domain/liveMatch";
-import type { MatchFormat } from "@/domain/match";
+import { ALL_FORMATS, type MatchFormat } from "@/domain/match";
+import { sportOfFormat } from "@/domain/sport";
 import {
   migrateLegacyLiveEvents,
   normalizeMatchEvents,
@@ -145,7 +146,8 @@ function readPlayerAccumulatedMs(value: unknown): Record<string, number> {
   return output;
 }
 
-const VALID_FORMATS: MatchFormat[] = ["3v3", "5v5", "7v7", "9v9", "11v11"];
+// SPORT-01: every format of every sport, so a handball match ("hb6") survives a reload.
+const VALID_FORMATS: readonly MatchFormat[] = ALL_FORMATS;
 
 function readMatchFormat(value: unknown): MatchFormat {
   if (typeof value === "string" && (VALID_FORMATS as string[]).includes(value)) {
@@ -333,6 +335,9 @@ function toValidLiveMatch(value: unknown): LiveMatchState | null {
     status,
     teamScore,
     opponentScore,
+    // SPORT-01: the format decides the sport; a state stored before SPORT-01
+    // has a football format and reads as football.
+    sport: sportOfFormat(format),
     format,
     formationId,
     liveSlotAssignments,

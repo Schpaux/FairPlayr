@@ -450,3 +450,70 @@ describe("updateMatchStatus keeps the played format", () => {
     expect(writes.some((write) => "format" in write)).toBe(false);
   });
 });
+
+// SPORT-01: a handball match keeps its sport and gets no AI report.
+describe("updateMatchStatus for handball (SPORT-01)", () => {
+  beforeEach(() => {
+    summaryMock.mockReset();
+    summaryMock.mockResolvedValue({ result: { source: "ai", text: "Godt spilt." } });
+  });
+
+  it("never requests the AI report for a handball match, even when asked", async () => {
+    const row = matchRow({ status: "live", ended_at: null, runtime_state: null, format: "hb6", report_enabled: true });
+    const { client } = setup(row);
+
+    const match = await updateMatchStatus(client, "user-1", {
+      matchId: "match-1",
+      status: "completed",
+      reportEnabled: true,
+      runtimeState: { ...FINAL_STATE, format: "hb6" },
+    });
+
+    expect(summaryMock).not.toHaveBeenCalled();
+    expect(row.report_status).not.toBe("pending");
+    expect(match).toMatchObject({ format: "hb6", sport: "handball", status: "completed" });
+  });
+
+  it("a planned row completed with a handball state becomes handball", async () => {
+    const row = matchRow({ status: "live", ended_at: null, runtime_state: null, format: "5v5" });
+    const { client } = setup(row);
+
+    const match = await updateMatchStatus(client, "user-1", {
+      matchId: "match-1",
+      status: "completed",
+      runtimeState: { ...FINAL_STATE, format: "hb6" },
+    });
+
+    expect(row.format).toBe("hb6");
+    expect(match.sport).toBe("handball");
+    expect(summaryMock).not.toHaveBeenCalled();
+  });
+
+  it("never turns a handball row into a football format", async () => {
+    const row = matchRow({ status: "live", ended_at: null, runtime_state: null, format: "hb6" });
+    const { client, writes } = setup(row);
+
+    await updateMatchStatus(client, "user-1", {
+      matchId: "match-1",
+      status: "completed",
+      runtimeState: { ...FINAL_STATE, format: "5v5" },
+    });
+
+    expect(row.format).toBe("hb6");
+    expect(writes.some((write) => "format" in write)).toBe(false);
+  });
+
+  it("football completions still request the report as before", async () => {
+    const row = matchRow({ status: "live", ended_at: null, runtime_state: null, format: "7v7", report_enabled: true });
+    const { client } = setup(row);
+
+    await updateMatchStatus(client, "user-1", {
+      matchId: "match-1",
+      status: "completed",
+      reportEnabled: true,
+      runtimeState: { ...FINAL_STATE, format: "7v7" },
+    });
+
+    expect(summaryMock).toHaveBeenCalledTimes(1);
+  });
+});

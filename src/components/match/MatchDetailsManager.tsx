@@ -1,6 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { MatchFormat } from "@/domain/match";
+import { getMatchSport } from "@/domain/sport";
+import { useFormatLabel } from "@/components/match/useFormatLabel";
 import { useLocale, useTranslations } from "next-intl";
 import { ChevronLeft, Loader2, ShieldAlert } from "lucide-react";
 import { useRouter } from "@/i18n/navigation";
@@ -64,7 +67,7 @@ interface MatchDetails {
   opponentName: string | null;
   startsAt: string;
   location: string | null;
-  format: "3v3" | "5v5" | "7v7" | "9v9" | "11v11";
+  format: MatchFormat;
   status: "draft" | "upcoming" | "live" | "completed";
   source: "manual" | "spond";
   externalEventId: string | null;
@@ -219,6 +222,7 @@ function payloadName(payload: Record<string, unknown> | null, key: string): stri
 
 export function MatchDetailsManager({ matchId }: { matchId: string }) {
   const t = useTranslations("matchPlanner");
+  const formatLabel = useFormatLabel();
   const common = useTranslations("common");
   const locale = useLocale();
   const auth = useAuth();
@@ -977,7 +981,7 @@ export function MatchDetailsManager({ matchId }: { matchId: string }) {
       {/* Result first: the club-green scoreboard (DESIGN.md §2.2, §3). */}
       <section className="rounded-[20px] bg-fp-club p-5 text-fp-on-club" data-testid="match-hero">
         <p className="text-[13px] font-semibold uppercase leading-tight tracking-[0.06em] text-fp-on-club-2">
-          {[statusLabel, match.format].join(" · ")}
+          {[statusLabel, formatLabel(match.format, { withSport: true })].join(" · ")}
         </p>
         <h1 className="mt-2 text-[20px] font-semibold leading-[1.2] tracking-[-0.01em] [overflow-wrap:anywhere]">
           {ownTeamName}
@@ -1145,7 +1149,8 @@ export function MatchDetailsManager({ matchId }: { matchId: string }) {
 
       {/* FEAT-SHARE-01: the public link; change the level or turn it off.
           Not while the match exists only on this device (its row may not). */}
-      {isLocalOnly ? null : <MatchDetailsSharePanel matchId={match.id} />}
+      {/* SPORT-01 pilot: handball matches are not shared publicly. */}
+      {isLocalOnly || getMatchSport(match) === "handball" ? null : <MatchDetailsSharePanel matchId={match.id} />}
 
       {/* Destructive on its own, behind a confirmation (DESIGN.md §5.5). */}
       {deleteMatchError ? <Notice tone="error">{deleteMatchError}</Notice> : null}

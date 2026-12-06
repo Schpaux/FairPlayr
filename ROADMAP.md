@@ -2,16 +2,16 @@
 
 # FairPlayr roadmap
 
-Oppdatert 2026-10-30. Kilden er [roadmap/roadmap.json](roadmap/roadmap.json); regler og felt står i [roadmap/README.md](roadmap/README.md).
+Oppdatert 2026-12-06. Kilden er [roadmap/roadmap.json](roadmap/roadmap.json); regler og felt står i [roadmap/README.md](roadmap/README.md).
 
 ## Oversikt
 
 | | Antall |
 | :- | -: |
-| Oppføringer totalt | 303 |
+| Oppføringer totalt | 309 |
 | Ferdige (`completed`) | 134 |
-| Åpne vedtatte (`committed`) | 138 |
-| Til vurdering (`considering`) | 26 |
+| Åpne vedtatte (`committed`) | 143 |
+| Til vurdering (`considering`) | 27 |
 | Utsatt (`deferred`) | 5 |
 | Må verifiseres | 18 |
 | Offentlig synlige | 22 |
@@ -240,6 +240,7 @@ Ideer og muligheter. Ikke vedtatt; endres bare til `committed` med dokumentert b
 | FEAT-AI-01 | P2 | Merking av AI-tekst og bekreftelse ved regenerering | INIT-AI |
 | FEAT-HIST-01 | P2 | Lokal historikk for gjestekamper | INIT-HISTORY |
 | MATCH-06 | P2 | Databasetrigger som gjør completed terminal | FIX-POLISH |
+| MATCH-15 | P2 | Bytte eller mål rett etter at klokka startes igjen får for tidlig hendelsestid | INIT-LIVE |
 | OFF-09 | P2 | Tidsgrense for forlatt kamp som blokkerer oppdateringer | INIT-OFFLINE |
 | OFF-14 | P2 | Testmiljø for installert PWA bak Vercel Authentication | INIT-OFFLINE |
 | OFF-15 | P2 | Kamp og Historikk uten nett | INIT-OFFLINE |

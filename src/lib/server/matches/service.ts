@@ -25,6 +25,8 @@ import {
 } from "@/domain/matchLifecycle";
 import { goalEventsFromRuntimeState, planGoalEventSync, type GoalEventWrite } from "@/domain/goalEventSync";
 import { ALL_FORMATS } from "@/domain/match";
+import { getMatchSport, sportOfFormat, type Sport } from "@/domain/sport";
+import { readTeamSport } from "@/lib/server/teams/teamSport";
 
 const MATCH_SELECT_LEGACY = "id, team_id, title, opponent_name, starts_at, location, status, runtime_state, created_by, created_at, updated_at";
 const MATCH_SELECT_ENHANCED = `${MATCH_SELECT_LEGACY}, started_at, ended_at, format, report_enabled, report_status, report_text, report_generated_at, score_for, score_against`;
@@ -72,6 +74,26 @@ function isMissingMatchTimestampColumnError(error: { code?: string; message?: st
   return /column\s+matches\.(started_at|ended_at|format|report_enabled|report_status|report_text|report_generated_at|score_for|score_against)\s+does\s+not\s+exist/i.test(msg);
 }
 
+/**
+ * SPORT-01: a write of a handball match the database cannot store. Before the
+ * SPORT-01 migration, matches_format_check refuses "hb6" (23514). The match
+ * is then never written in another form: no fallback without columns, never
+ * as a football match. The device keeps it and sends it again later.
+ */
+function isSportUnsupportedError(error: { code?: string; message?: string } | null): boolean {
+  if (!error) return false;
+  if (error.code === "23514" && /format|sport/i.test(error.message ?? "")) return true;
+  return isMissingMatchTimestampColumnError(error) && /sport/i.test(error.message ?? "");
+}
+
+function sportNotSupportedError(): IntegrationError {
+  return new IntegrationError(
+    "SPORT_NOT_SUPPORTED",
+    "Serveren støtter ikke håndball ennå. Kampen er lagret på enheten.",
+    409
+  );
+}
+
 async function requireTeamMembership(
   supabase: SupabaseClient,
   userId: string,
@@ -107,6 +129,8 @@ function mapMatchRows(rows: MatchRow[], links: ExternalEventLinkRow[]): MatchLis
       startsAt: row.starts_at,
       location: row.location,
       format: (row.format ?? "5v5") as MatchFormat,
+      // SPORT-01: the format decides the sport (the database keeps them equal).
+      sport: getMatchSport({ format: row.format ?? "5v5" }),
       status: row.status,
       reportEnabled: row.report_enabled ?? false,
       reportStatus: (row.report_status ?? "not_requested") as MatchReportStatus,
@@ -567,7 +591,10 @@ export async function updateMatchStatus(
   const nextReportEnabled = replay
     ? existing.reportEnabled
     : input.reportEnabled ?? existing.reportEnabled;
+  // SPORT-01 pilot: the AI report is written for football; never for handball.
+  const playedSport: Sport = isHandballState(input.runtimeState) ? "handball" : existing.sport;
   const shouldGenerateReport =
+    playedSport !== "handball" &&
     !replay &&
     nextStatus === "completed" &&
     nextReportEnabled === true &&
@@ -588,8 +615,11 @@ export async function updateMatchStatus(
     // MATCH-14: the format the match was played in is the one in its own
     // state. A planned or Spond row was created with the column default
     // ("5v5"), so it follows the state; a state without one changes nothing.
+    // SPORT-01: a handball row never takes a football format (the sport of a
+    // match does not change once it is handball); the sport column follows
+    // the format in the database.
     const playedFormat = ALL_FORMATS.find((format) => format === input.runtimeState?.format);
-    if (playedFormat) {
+    if (playedFormat && !(existing.sport === "handball" && sportOfFormat(playedFormat) !== "handball")) {
       updatePayload.format = playedFormat;
     }
   }
@@ -641,7 +671,13 @@ export async function updateMatchStatus(
     ({ data: row, error } = primary);
   }
 
-  if (isMissingMatchTimestampColumnError(error)) {
+  // SPORT-01: a handball write is never reduced to a status-only write.
+  const writesHandball = playedSport === "handball" || updatePayload.format === "hb6";
+  if (writesHandball && isSportUnsupportedError(error)) {
+    throw sportNotSupportedError();
+  }
+
+  if (isMissingMatchTimestampColumnError(error) && !writesHandball) {
     let fallbackQuery = supabase.from("matches").update({ status: nextStatus }).eq("id", input.matchId);
     if (onlyWhileOpen) {
       fallbackQuery = fallbackQuery.neq("status", "completed");
@@ -849,6 +885,11 @@ async function completeMatchWithGoalEvents(
     throw matchCompletedError();
   }
 
+  // SPORT-01: the function runs in one transaction, so nothing was stored.
+  if (updatePayload.format === "hb6" && isSportUnsupportedError(error)) {
+    throw sportNotSupportedError();
+  }
+
   if (error) {
     throw new IntegrationError("MATCH_UPDATE_FAILED", error.message, 500);
   }
@@ -936,6 +977,13 @@ export async function createManualMatch(
 ): Promise<MatchListItem> {
   await requireTeamMembership(supabase, userId, input.teamId);
 
+  // SPORT-01: a create without a format (the match planner, older clients)
+  // gets the team's default: 6-er for a handball team, 5v5 as before for
+  // football. A handball team's match is never planned as football.
+  const format: MatchFormat =
+    input.format ?? ((await readTeamSport(supabase, input.teamId)) === "handball" ? "hb6" : "5v5");
+  input = { ...input, format };
+
   const clientChosen = {
     ...(input.id ? { id: input.id } : {}),
   };
@@ -962,8 +1010,14 @@ export async function createManualMatch(
     .single<MatchRow>();
 
   let { data: row, error } = primary;
+  // SPORT-01: a handball match is created whole or not at all.
+  const isHandball = sportOfFormat(input.format ?? "5v5") === "handball";
 
-  if (isMissingMatchTimestampColumnError(error)) {
+  if (isHandball && isSportUnsupportedError(error)) {
+    throw sportNotSupportedError();
+  }
+
+  if (isMissingMatchTimestampColumnError(error) && !isHandball) {
     const fallback = await supabase
       .from("matches")
       .insert({
@@ -1163,4 +1217,13 @@ export async function deleteMatchEvent(
   if (error) {
     throw new IntegrationError("MATCH_EVENT_DELETE_FAILED", error.message, 500);
   }
+}
+
+/** SPORT-01: a runtime state played as handball (its format is a handball format). */
+function isHandballState(state: unknown): boolean {
+  return (
+    typeof state === "object" &&
+    state !== null &&
+    getMatchSport({ format: (state as { format?: unknown }).format }) === "handball"
+  );
 }

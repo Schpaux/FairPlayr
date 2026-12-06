@@ -80,7 +80,7 @@ export function Scoreboard({
   const baseClockLabel = isDone
     ? t("clock.done", { phase: phaseLabel, clock: spokenClock })
     : model.status === "not_started"
-      ? t("clock.kickoff")
+      ? t(model.sport === "handball" ? "clock.kickoffHandball" : "clock.kickoff")
       : isRunning
         ? t("clock.pause", { clock: spokenClock })
         : t("clock.resume", { clock: spokenClock });

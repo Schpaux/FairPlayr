@@ -1,5 +1,6 @@
 "use client";
 
+import type { Sport } from "@/domain/sport";
 import {
   createContext,
   useCallback,
@@ -27,7 +28,10 @@ interface TeamWorkspaceContextValue {
   activeTeam: Team | null;
   error: string | null;
   refresh: () => Promise<void>;
-  createTeam: (name: string) => Promise<Team>;
+  /** SPORT-01: `sport` omitted means football. */
+  createTeam: (name: string, options?: { sport?: Sport }) => Promise<Team>;
+  /** SPORT-01: refused (TEAM_SPORT_LOCKED) once the team has a saved match. */
+  setTeamSport: (teamId: string, sport: Sport, context: { hasSavedMatch: boolean }) => Promise<Team>;
   deleteTeam: (teamId: string) => Promise<void>;
   renameTeam: (teamId: string, name: string) => Promise<Team>;
   setActiveTeam: (teamId: string) => Promise<void>;
@@ -143,8 +147,8 @@ export function TeamWorkspaceProvider({ children }: { children: ReactNode }) {
       activeTeam: teams.find((team) => team.id === activeTeamId) ?? null,
       error,
       refresh,
-      createTeam: async (name) => {
-        const team = await repository.createTeam(name);
+      createTeam: async (name, options) => {
+        const team = await repository.createTeam(name, options);
         upsertTeamInState(team);
         const nextActiveTeamId = await repository.setActiveTeam(team.id);
         setActiveTeamId(nextActiveTeamId);
@@ -158,6 +162,11 @@ export function TeamWorkspaceProvider({ children }: { children: ReactNode }) {
       },
       renameTeam: async (teamId, name) => {
         const team = await repository.renameTeam(teamId, name);
+        upsertTeamInState(team);
+        return team;
+      },
+      setTeamSport: async (teamId, sport, context) => {
+        const team = await repository.setTeamSport(teamId, sport, context);
         upsertTeamInState(team);
         return team;
       },

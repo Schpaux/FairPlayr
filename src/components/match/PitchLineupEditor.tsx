@@ -33,6 +33,7 @@ import { useCallback, useId, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import type { Player } from "@/domain/team";
 import type { MatchSetup } from "@/domain/match";
+import { getMatchSport, getSportProfile } from "@/domain/sport";
 import { Button } from "@/components/ui/primitives";
 import {
   assignStarterToSlot,
@@ -100,6 +101,13 @@ export function PitchLineupEditor({
   const t = useTranslations("matchSetup.pitch");
   const benchHeadingId = useId();
   const tToken = useTranslations("matchLive.sideline.token");
+  // SPORT-01: handball slots are named by position (MV, VK, …).
+  const tSport = useTranslations("sport");
+  const isHandball = getMatchSport(setup) === "handball";
+  const slotShortLabel = (slot: (typeof slots)[number]) =>
+    slot.position ? tSport(`positions.${slot.position}`) : slot.label;
+  const slotLongLabel = (slot: (typeof slots)[number]) =>
+    slot.position ? tSport(`positionNames.${slot.position}`) : slot.label;
   const slots = getFormationSlots(setup.format, setup.formationId);
   const placements = useMemo(() => placeTokens(slots), [slots]);
   const density = tokenDensity(slots.length);
@@ -334,7 +342,12 @@ export function PitchLineupEditor({
         aria-label={t("label")}
         className={cn(styles.setupPitch, density !== "regular" && styles[density])}
       >
-        <PitchMarkings width={pitchSize.width} height={pitchSize.height} inset={SETUP_LINE_INSET} />
+        <PitchMarkings
+          width={pitchSize.width}
+          height={pitchSize.height}
+          inset={SETUP_LINE_INSET}
+          surface={getSportProfile(getMatchSport(setup)).surface}
+        />
 
         <div className={styles.tokenBox} data-token-box>
           {slots.map((slot) => {
@@ -361,9 +374,9 @@ export function PitchLineupEditor({
               ? [
                   name,
                   hasNumber ? tToken("number", { number: discLabel(player) }) : "",
-                  isKeeper ? tToken("keeper") : "",
+                  isKeeper ? tToken(isHandball ? "keeperHandball" : "keeper") : "",
                 ].join("")
-              : t("emptySlot", { label: slot.label });
+              : t("emptySlot", { label: slotLongLabel(slot) });
 
             return (
               <button
@@ -405,7 +418,7 @@ export function PitchLineupEditor({
                       {discLabel(player)}
                     </span>
                   ) : (
-                    slot.label
+                    slotShortLabel(slot)
                   )}
                   {occupantId && isKeeper ? (
                     <span className={styles.keeperBadge} aria-hidden>

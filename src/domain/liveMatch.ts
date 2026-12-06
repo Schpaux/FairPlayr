@@ -1,4 +1,5 @@
 import type { MatchFormat, MatchSetup } from "@/domain/match";
+import { sportOfFormat, type Sport } from "@/domain/sport";
 import {
   createMatchEndedEvent,
   createMatchStartedEvent,
@@ -41,6 +42,11 @@ export interface LiveMatchState {
   status: LiveMatchStatus;
   teamScore: number;
   opponentScore: number;
+  /**
+   * SPORT-01: the sport played. Always the sport of `format`; missing on
+   * states stored before SPORT-01 (football).
+   */
+  sport?: Sport;
   format: MatchFormat;
   formationId: string;
   /** Current slot → player assignments, updated during live play. */
@@ -230,6 +236,7 @@ export function createLiveMatchFromSetup(setup: MatchSetup): LiveMatchState {
     status: "not_started",
     teamScore: 0,
     opponentScore: 0,
+    sport: sportOfFormat(setup.format),
     format: setup.format,
     formationId: setup.formationId,
     liveSlotAssignments: { ...setup.slotAssignments },

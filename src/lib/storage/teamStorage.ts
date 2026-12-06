@@ -108,6 +108,8 @@ function toValidTeam(value: unknown): Team | null {
   return {
     id,
     name,
+    // SPORT-01: only handball is stored as such; anything else is football.
+    ...(value.sport === "handball" ? { sport: "handball" as const } : value.sport === "football" ? { sport: "football" as const } : {}),
     players,
     createdAt,
     updatedAt,

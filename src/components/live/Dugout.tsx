@@ -155,7 +155,7 @@ function ActionStrip({ model, undo, ...actions }: ActionStripProps) {
         field: model.tokens.length,
         bench: benchCount,
       });
-      main = t("kickoffText");
+      main = t(model.sport === "handball" ? "kickoffTextHandball" : "kickoffText");
       button = (
         <button
           type="button"
@@ -163,7 +163,7 @@ function ActionStrip({ model, undo, ...actions }: ActionStripProps) {
           onClick={actions.onKickoff}
         >
           <Play size={16} {...ICON} />
-          {t("kickoff")}
+          {t(model.sport === "handball" ? "kickoffHandball" : "kickoff")}
         </button>
       );
       break;

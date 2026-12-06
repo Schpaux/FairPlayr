@@ -12,6 +12,7 @@ import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import type { LiveScreenModel, LiveTokenView } from "@/components/live/liveScreenModel";
 import styles from "@/components/live/LiveScreen.module.css";
+import { getSportProfile, type Sport } from "@/domain/sport";
 import { PitchMarkings, useElementSize } from "@/components/live/PitchMarkings";
 
 /** Space between the first name and its suffix, in px (`.tagSuffix` margin, 0.25em). */
@@ -48,6 +49,8 @@ interface PlayerTokenProps {
   disabled: boolean;
   onTap: (playerId: string) => void;
   onPointerDown: (playerId: string, slotId: string, event: React.PointerEvent) => void;
+  /** SPORT-01: "målvakt" in handball, "keeper" in football. */
+  sport?: Sport;
 }
 
 function PlayerToken({
@@ -61,12 +64,13 @@ function PlayerToken({
   disabled,
   onTap,
   onPointerDown,
+  sport = "football",
 }: PlayerTokenProps) {
   const t = useTranslations("matchLive.sideline.token");
   const label = [
     token.name,
     token.hasNumber ? t("number", { number: token.discLabel }) : "",
-    token.isKeeper ? t("keeper") : "",
+    token.isKeeper ? t(sport === "handball" ? "keeperHandball" : "keeper") : "",
     t("minutes", { minutes: token.minutes }),
     token.fatigue === "fresh" ? "" : t(token.fatigue),
   ].join("");
@@ -217,7 +221,7 @@ export function Pitch({
       aria-label={t("label")}
       onClick={onBackgroundTap}
     >
-      <PitchMarkings width={size.width} height={size.height} />
+      <PitchMarkings width={size.width} height={size.height} surface={getSportProfile(model.sport).surface} />
       <div ref={tokenBoxRef} className={styles.tokenBox} data-token-box>
         {model.tokens.map((token) => {
           // A position swap pairs this player with any other pitch player.
@@ -241,6 +245,7 @@ export function Pitch({
               disabled={disabled}
               onTap={onTapFieldPlayer}
               onPointerDown={onFieldPointerDown}
+              sport={model.sport}
             />
           );
         })}

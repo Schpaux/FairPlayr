@@ -48,6 +48,8 @@ export function SegmentedChoice<T extends string>({
 }: SegmentedChoiceProps<T>) {
   const generatedName = useId();
   const groupName = name ?? generatedName;
+  // Every field has its own id (forms with several groups stay unambiguous).
+  const idBase = useId();
 
   return (
     <fieldset className={cn(styles.segmented, className)} disabled={disabled} data-testid={testId}>
@@ -56,6 +58,7 @@ export function SegmentedChoice<T extends string>({
         {options.map((option) => (
           <label key={option.value} className={styles.segment}>
             <input
+              id={`${idBase}-${option.value}`}
               type="radio"
               className={styles.segmentInput}
               name={groupName}

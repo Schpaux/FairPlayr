@@ -10,6 +10,7 @@
 
 import { getPlayerAccumulatedSeconds, type LiveMatchState } from "@/domain/liveMatch";
 import { getFormationSlots } from "@/domain/match";
+import { getMatchSport, type Sport } from "@/domain/sport";
 import { getPlayerFatigue, type FatigueLevel } from "@/domain/playerFatigue";
 import { getPlayerStintSeconds } from "@/domain/playerStint";
 import type { SubstitutionSuggestion } from "@/domain/substitutionSuggestion";
@@ -63,6 +64,8 @@ export interface LiveSuggestionView {
 }
 
 export interface LiveScreenModel {
+  /** SPORT-01: drives the surface and the sport's words ("Avkast", "målvakt"). */
+  sport: Sport;
   status: LiveMatchState["status"];
   phase: LiveMatchState["phase"];
   halves: 1 | 2;
@@ -266,6 +269,7 @@ export function buildLiveScreenModel({
       : null;
 
   return {
+    sport: getMatchSport(liveMatch),
     status: liveMatch.status,
     phase: liveMatch.phase,
     halves: liveMatch.halves,

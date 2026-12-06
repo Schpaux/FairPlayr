@@ -3,12 +3,12 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import {
-  ALL_DURATION_PRESETS,
   MATCH_DURATION_PRESETS,
   FORMAT_DEFAULT_DURATION_PRESET,
   getFormationPresets,
 } from "@/domain/match";
 import type { MatchFormat, MatchDurationPresetId } from "@/domain/match";
+import { getSportProfile, type Sport } from "@/domain/sport";
 import {
   getTeamMatchPrefs,
   saveTeamMatchPrefs,
@@ -21,23 +21,29 @@ import { cn } from "@/lib/utils";
 
 interface Props {
   teamId: string;
+  /** SPORT-01: the team's sport. Omitted means football. */
+  sport?: Sport;
 }
 
-export function MatchDefaultsEditor({ teamId }: Props) {
+export function MatchDefaultsEditor({ teamId, sport }: Props) {
   const t = useTranslations("team.matchDefaults");
 
   const [prefs, setPrefs] = useState<TeamMatchPrefs>(() =>
     getTeamMatchPrefs(teamId)
   );
 
-  const format: MatchFormat = prefs.format ?? "5v5";
+  // SPORT-01: defaults stored for the other sport (the sport was corrected
+  // before the first match) are not used; the sport's own defaults are.
+  const profile = getSportProfile(sport);
+  const prefsFit = !prefs.format || profile.formats.includes(prefs.format);
+  const format: MatchFormat = (prefsFit ? prefs.format : undefined) ?? profile.defaultFormat;
   const formations = getFormationPresets(format);
   const formationId =
-    prefs.formationId && formations.some((f) => f.id === prefs.formationId)
+    prefsFit && prefs.formationId && formations.some((f) => f.id === prefs.formationId)
       ? prefs.formationId
       : formations[0].id;
   const durationPresetId: MatchDurationPresetId =
-    prefs.durationPresetId ?? FORMAT_DEFAULT_DURATION_PRESET[format];
+    (prefsFit ? prefs.durationPresetId : undefined) ?? FORMAT_DEFAULT_DURATION_PRESET[format];
 
   const handleFormatChange = (newFormat: MatchFormat) => {
     const newFormations = getFormationPresets(newFormat);
@@ -51,13 +57,15 @@ export function MatchDefaultsEditor({ teamId }: Props) {
   };
 
   const handleFormationChange = (newFormationId: string) => {
-    const next: TeamMatchPrefs = { ...prefs, formationId: newFormationId };
+    // As before: only the changed field is added. Defaults of the other sport
+    // are replaced by this sport's format instead of being kept.
+    const next: TeamMatchPrefs = { ...(prefsFit ? prefs : { format }), formationId: newFormationId };
     setPrefs(next);
     saveTeamMatchPrefs(teamId, next);
   };
 
   const handleDurationChange = (newPresetId: MatchDurationPresetId) => {
-    const next: TeamMatchPrefs = { ...prefs, durationPresetId: newPresetId };
+    const next: TeamMatchPrefs = { ...(prefsFit ? prefs : { format }), durationPresetId: newPresetId };
     setPrefs(next);
     saveTeamMatchPrefs(teamId, next);
   };
@@ -76,7 +84,7 @@ export function MatchDefaultsEditor({ teamId }: Props) {
       {/* Format */}
       <div className="space-y-2">
         <p className="text-sm font-medium text-fp-ink">{t("format")}</p>
-        <FormatSelector value={format} onChange={handleFormatChange} />
+        <FormatSelector value={format} onChange={handleFormatChange} sport={profile.sport} />
       </div>
 
       {/* Formation */}
@@ -93,7 +101,7 @@ export function MatchDefaultsEditor({ teamId }: Props) {
       <div className="space-y-2">
         <p className="text-sm font-medium text-fp-ink">{t("duration")}</p>
         <div className="flex flex-wrap gap-2">
-          {ALL_DURATION_PRESETS.map((presetId) => {
+          {profile.durationPresets.map((presetId) => {
             const preset = MATCH_DURATION_PRESETS[presetId];
             const isSelected = durationPresetId === presetId;
             return (

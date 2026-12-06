@@ -63,13 +63,24 @@ export async function readJsonOrNull<T>(response: Response): Promise<T | null> {
  * localised fallback.
  */
 export async function readErrorMessage(response: Response): Promise<string | null> {
+  return (await readApiError(response)).message;
+}
+
+/**
+ * `{ errorCode, message }` from an API error response (either may be null).
+ * Reads the body, so call it instead of `readErrorMessage`, not after it.
+ */
+export async function readApiError(response: Response): Promise<{ code: string | null; message: string | null }> {
   const payload = await readJsonOrNull<unknown>(response);
 
-  if (typeof payload !== "object" || payload === null || !("message" in payload)) {
-    return null;
+  if (typeof payload !== "object" || payload === null) {
+    return { code: null, message: null };
   }
 
-  const { message } = payload as { message: unknown };
+  const { errorCode, message } = payload as { errorCode?: unknown; message?: unknown };
 
-  return typeof message === "string" && message.trim().length > 0 ? message : null;
+  return {
+    code: typeof errorCode === "string" && errorCode ? errorCode : null,
+    message: typeof message === "string" && message.trim().length > 0 ? message : null,
+  };
 }

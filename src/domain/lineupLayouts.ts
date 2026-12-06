@@ -1,4 +1,4 @@
-import type { MatchFormat } from "@/domain/match";
+import { getFormationSlots, type MatchFormat } from "@/domain/match";
 
 export interface LineupSlot {
   id: string;
@@ -53,6 +53,8 @@ const layouts: Record<MatchFormat, LineupSlot[]> = {
     { id: "11v11-10", label: "10", x: 50, y: 23 },
     { id: "11v11-11", label: "11", x: 76, y: 28 },
   ],
+  // SPORT-01: the handball 6-er suggestion, the same slots as match setup.
+  hb6: getFormationSlots("hb6", "hb6-wings-backs-pivot"),
 };
 
 export function getLineupSlots(format: MatchFormat): LineupSlot[] {
