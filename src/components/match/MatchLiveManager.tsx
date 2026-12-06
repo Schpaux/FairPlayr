@@ -29,6 +29,7 @@ import {
   type LiveMatchState,
 } from "@/domain/liveMatch";
 import { getFormationSlots } from "@/domain/match";
+import { getMatchSport } from "@/domain/sport";
 import {
   DEFAULT_SUGGESTION_MIN_GAP_SECONDS,
   getLiveKeeperPlayerIds,
@@ -1528,7 +1529,8 @@ export function MatchLiveManager() {
         ending={isEndingMatch ? { done: endMatchDone } : null}
         // FEAT-SHARE-01: the same link and choices as setup, also before the first ▶.
         sharePanel={
-          auth.status === "authenticated" && userId && activeMatchId ? (
+          // SPORT-01 pilot: no public share for handball matches.
+          auth.status === "authenticated" && userId && activeMatchId && getMatchSport(liveMatch) !== "handball" ? (
             <LiveSharePanel matchId={activeMatchId} teamId={liveMatch.teamId} ownerUserId={userId} />
           ) : null
         }

@@ -1,5 +1,8 @@
 export type MatchStatus = "draft" | "upcoming" | "live" | "completed";
-export type MatchFormat = "3v3" | "5v5" | "7v7" | "9v9" | "11v11";
+import type { MatchFormat } from "@/domain/match";
+import type { Sport } from "@/domain/sport";
+
+export type { MatchFormat, Sport };
 export type MatchReportStatus = "not_requested" | "pending" | "ready" | "failed";
 
 export type MatchEventType =
@@ -61,6 +64,8 @@ export interface MatchListItem {
   startsAt: string;
   location: string | null;
   format: MatchFormat;
+  /** SPORT-01: derived from the format (older rows: football). */
+  sport: Sport;
   status: MatchStatus;
   reportEnabled: boolean;
   reportStatus: MatchReportStatus;

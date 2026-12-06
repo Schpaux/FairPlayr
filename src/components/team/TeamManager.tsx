@@ -3,7 +3,9 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowUpDown, CheckCircle2, ChevronDown, ChevronUp, Users } from "lucide-react";
-import { hasPlayerNameConflict } from "@/domain/team";
+import { getTeamSport, hasPlayerNameConflict } from "@/domain/team";
+import type { Sport } from "@/domain/sport";
+import { useTeamSportLock } from "@/components/team/useTeamSportLock";
 import { useTranslations } from "next-intl";
 import { PageShell } from "@/components/ui/PageShell";
 import { AppCard } from "@/components/ui/AppCard";
@@ -26,10 +28,18 @@ export function TeamManager() {
   const t = useTranslations("team");
   const tDefaults = useTranslations("team.matchDefaults");
   const common = useTranslations("common");
+  const tSport = useTranslations("sport");
   const workspace = useTeamWorkspace();
+  // SPORT-01: the create forms ask for the sport.
+  const sportChoice = {
+    label: tSport("label"),
+    optionLabels: { football: tSport("football"), handball: tSport("handball") },
+  };
 
   const [isEditingTeamName, setIsEditingTeamName] = useState(false);
   const [showTeamSettings, setShowTeamSettings] = useState(false);
+  // SPORT-01: the new-team form (and its sport choice) opens on request only.
+  const [showCreateTeam, setShowCreateTeam] = useState(false);
   const [showSpondInfo, setShowSpondInfo] = useState(false);
   const [teamError, setTeamError] = useState<string | null>(null);
   // UI-A11Y-02: deleting a team or a player always goes through a
@@ -131,23 +141,42 @@ export function TeamManager() {
     if (error instanceof Error && error.message === "PLAYER_MANAGED") {
       return t("errors.playerManagedCannotDelete");
     }
+    if (error instanceof Error && error.message === "SPORT_NOT_SUPPORTED") {
+      return tSport("errors.notSupported");
+    }
+    if (error instanceof Error && error.message === "TEAM_SPORT_LOCKED") {
+      return tSport("errors.locked");
+    }
+    if (error instanceof Error && error.message === "OFFLINE_READ_ONLY") {
+      return tSport("errors.offline");
+    }
     return error instanceof Error ? error.message : t("errors.generic");
   };
 
-  const handleCreateTeam = async (name: string) => {
+  const handleCreateTeam = async (name: string, sport: Sport): Promise<boolean> => {
     try {
-      await workspace.createTeam(name);
+      await workspace.createTeam(name, { sport });
       setTeamError(null);
       setShowTeamSettings(false);
+      setShowCreateTeam(false);
+      return true;
     } catch (error) {
       setTeamError(resolveTeamErrorMessage(error));
+      return false;
     }
   };
 
-  const handleRenameTeam = async (name: string) => {
+  const sportLock = useTeamSportLock(team?.id ?? null, workspace.mode);
+
+  // «Rediger»: the name, and (SPORT-01) the sport until the first match.
+  const handleRenameTeam = async (name: string, sport: Sport) => {
     if (!team) return;
     try {
       await workspace.renameTeam(team.id, name);
+      if (sportLock === "open" && sport !== getTeamSport(team)) {
+        await workspace.setTeamSport(team.id, sport, { hasSavedMatch: false });
+        setStatus(tSport("teamSport.changed", { sport: tSport(sport) }));
+      }
       setTeamError(null);
     } catch (error) {
       setTeamError(resolveTeamErrorMessage(error));
@@ -293,6 +322,7 @@ export function TeamManager() {
                   submitLabel={t("actions.createTeam")}
                   validationMessage={t("validation.teamNameRequired")}
                   onSubmit={handleCreateTeam}
+                  sportChoice={sportChoice}
                 />
               </div>
             }
@@ -327,6 +357,7 @@ export function TeamManager() {
                 onClick={() => {
                   setShowTeamSettings((s) => !s);
                   setIsEditingTeamName(false);
+                  setShowCreateTeam(false);
                 }}
                 aria-expanded={showTeamSettings}
               >
@@ -379,27 +410,42 @@ export function TeamManager() {
                 }}
               >
                 <AppCard className="divide-y divide-fp-border overflow-hidden p-0">
-                  {/* Rename */}
-                  <div className="p-4">
+                  {/* Name and sport. The sport is text; «Rediger» corrects it
+                      until the team's first match (SPORT-01). */}
+                  <div className="p-4" data-testid="team-sport">
                     {isEditingTeamName ? (
-                      <TeamNameForm
-                        mode="edit"
-                        initialValue={team.name}
-                        label={t("forms.teamNameLabel")}
-                        placeholder={t("forms.teamNamePlaceholder")}
-                        submitLabel={common("save")}
-                        cancelLabel={common("cancel")}
-                        validationMessage={t("validation.teamNameRequired")}
-                        onSubmit={handleRenameTeam}
-                        onCancel={() => setIsEditingTeamName(false)}
-                      />
+                      <div className="space-y-2">
+                        <TeamNameForm
+                          mode="edit"
+                          initialValue={team.name}
+                          initialSport={getTeamSport(team)}
+                          label={t("forms.teamNameLabel")}
+                          placeholder={t("forms.teamNamePlaceholder")}
+                          submitLabel={common("save")}
+                          cancelLabel={common("cancel")}
+                          validationMessage={t("validation.teamNameRequired")}
+                          onSubmit={handleRenameTeam}
+                          onCancel={() => setIsEditingTeamName(false)}
+                          sportChoice={sportLock === "open" ? sportChoice : undefined}
+                        />
+                        <p className="text-sm text-fp-ink-2" role="status">
+                          {sportLock === "locked"
+                            ? tSport("teamSport.locked")
+                            : sportLock === "checking"
+                              ? tSport("teamSport.checking")
+                              : tSport("teamSport.help")}
+                        </p>
+                      </div>
                     ) : (
                       <div className="flex items-center justify-between gap-3">
-                        <div>
+                        <div className="min-w-0">
                           <p className="text-[13px] font-semibold uppercase tracking-[0.06em] text-fp-ink-2">
                             {t("teamCard.label")}
                           </p>
-                          <p className="text-sm font-medium text-foreground">{team.name}</p>
+                          <p className="text-sm font-medium text-foreground [overflow-wrap:anywhere]">{team.name}</p>
+                          <p className="text-sm text-fp-ink-2">
+                            {tSport("teamSport.value", { sport: tSport(getTeamSport(team)) })}
+                          </p>
                         </div>
                         <FpButton
                           variant="secondary"
@@ -413,19 +459,36 @@ export function TeamManager() {
                     )}
                   </div>
 
-                  {/* Create new team */}
+                  {/* Create new team: the form, and its one sport choice, on request. */}
                   <div className="p-4">
-                    <p className="mb-3 text-[13px] font-semibold uppercase tracking-[0.06em] text-fp-ink-2">
-                      {t("actions.createTeam")}
-                    </p>
-                    <TeamNameForm
-                      mode="create"
-                      label={t("forms.teamNameLabel")}
-                      placeholder={t("forms.teamNamePlaceholder")}
-                      submitLabel={t("actions.createTeam")}
-                      validationMessage={t("validation.teamNameRequired")}
-                      onSubmit={handleCreateTeam}
-                    />
+                    {showCreateTeam ? (
+                      <>
+                        <p className="mb-3 text-[13px] font-semibold uppercase tracking-[0.06em] text-fp-ink-2">
+                          {t("actions.newTeam")}
+                        </p>
+                        <TeamNameForm
+                          mode="create"
+                          label={t("forms.teamNameLabel")}
+                          placeholder={t("forms.teamNamePlaceholder")}
+                          submitLabel={t("actions.createTeam")}
+                          cancelLabel={common("cancel")}
+                          validationMessage={t("validation.teamNameRequired")}
+                          onSubmit={handleCreateTeam}
+                          onCancel={() => setShowCreateTeam(false)}
+                          sportChoice={sportChoice}
+                        />
+                      </>
+                    ) : (
+                      <FpButton
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        className="tap-target"
+                        onClick={() => setShowCreateTeam(true)}
+                      >
+                        {t("actions.newTeam")}
+                      </FpButton>
+                    )}
                   </div>
 
                   {/* Match defaults. Settings links here (B1, C5). */}
@@ -436,7 +499,7 @@ export function TeamManager() {
                     aria-label={tDefaults("title")}
                     className="scroll-mt-20 p-4 outline-none [&_[data-reveal-target]]:rounded-[6px] [&_[data-reveal-target]]:outline-2 [&_[data-reveal-target]]:outline-offset-4 [&_[data-reveal-target]]:outline-fp-focus [&_[data-reveal-target]]:outline-solid data-[reveal-target]:outline-2 data-[reveal-target]:outline-fp-focus data-[reveal-target]:outline-solid"
                   >
-                    <MatchDefaultsEditor teamId={team.id} />
+                    <MatchDefaultsEditor key={`${team.id}-${getTeamSport(team)}`} teamId={team.id} sport={getTeamSport(team)} />
                   </section>
 
                   {/* Delete team – danger zone. Destructive only inside its

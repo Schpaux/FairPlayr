@@ -38,6 +38,7 @@ function innerRepository(overrides: Partial<TeamRepository> = {}): TeamRepositor
     renamePlayer: vi.fn(),
     deletePlayer: vi.fn(),
     reorderPlayer: vi.fn(),
+    setTeamSport: vi.fn(),
     ...overrides,
   };
 }

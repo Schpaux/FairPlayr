@@ -1,4 +1,5 @@
 import type { Team } from "@/domain/team";
+import type { Sport } from "@/domain/sport";
 
 export type TeamStorageMode = "guest-local" | "cloud";
 
@@ -13,7 +14,14 @@ export interface TeamRepository {
   getTeam: (teamId: string) => Promise<Team | null>;
   getActiveTeamId: () => Promise<string | null>;
   setActiveTeam: (teamId: string) => Promise<string | null>;
-  createTeam: (name: string) => Promise<Team>;
+  /** SPORT-01: `sport` omitted means football, as before. */
+  createTeam: (name: string, options?: { sport?: Sport }) => Promise<Team>;
+  /**
+   * SPORT-01: corrects the team's sport. Refused (TEAM_SPORT_LOCKED) once the
+   * team has a saved match: `hasSavedMatch` is what this device knows, and a
+   * cloud team is also checked by the database.
+   */
+  setTeamSport: (teamId: string, sport: Sport, context: { hasSavedMatch: boolean }) => Promise<Team>;
   deleteTeam: (teamId: string) => Promise<{ deletedTeamId: string; nextActiveTeamId: string | null }>;
   renameTeam: (teamId: string, name: string) => Promise<Team>;
   addPlayer: (teamId: string, name: string) => Promise<Team>;

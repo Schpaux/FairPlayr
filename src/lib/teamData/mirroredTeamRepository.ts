@@ -205,9 +205,13 @@ export function createMirroredTeamRepository({
         return setOnMirror(cause);
       }
     },
-    async createTeam(name) {
+    async createTeam(name, options) {
       requireServer();
-      return mirrorTeam(inner.createTeam(name));
+      return mirrorTeam(inner.createTeam(name, options));
+    },
+    async setTeamSport(teamId, sport, context) {
+      requireServer();
+      return mirrorTeam(inner.setTeamSport(teamId, sport, context));
     },
     async deleteTeam(teamId) {
       requireServer();

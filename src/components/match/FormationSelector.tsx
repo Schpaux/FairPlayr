@@ -17,6 +17,12 @@ export function FormationSelector({
   onChange,
 }: FormationSelectorProps) {
   const t = useTranslations("matchSetup.formation");
+  const tSport = useTranslations("sport");
+  // SPORT-01: handball suggestions are named ("Med strek"), not shaped.
+  const formationLabel = (formation: FormationPreset) =>
+    formation.id.startsWith("hb6-")
+      ? tSport(`formations.${formation.id as "hb6-wings-backs-pivot" | "hb6-wings-three-backs"}`)
+      : t("presetLabel", { shape: formation.shape });
 
   return (
     <div className="flex flex-wrap gap-2">
@@ -40,7 +46,7 @@ export function FormationSelector({
             )}
           >
             <SelectedLabel selected={isSelected}>
-              {t("presetLabel", { shape: formation.shape })}
+              {formationLabel(formation)}
             </SelectedLabel>
           </button>
         );

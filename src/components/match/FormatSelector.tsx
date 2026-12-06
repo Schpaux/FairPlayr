@@ -1,5 +1,7 @@
 import { useTranslations } from "next-intl";
-import { ALL_FORMATS, FORMAT_FIELD_COUNT } from "@/domain/match";
+import { FORMAT_FIELD_COUNT } from "@/domain/match";
+import { getSportProfile, type Sport } from "@/domain/sport";
+import { useFormatLabel } from "@/components/match/useFormatLabel";
 import type { MatchFormat } from "@/domain/match";
 import { cn } from "@/lib/utils";
 import { SelectedLabel } from "@/components/match/SelectedLabel";
@@ -8,18 +10,23 @@ interface FormatSelectorProps {
   value: MatchFormat;
   onChange: (format: MatchFormat) => void;
   i18nNamespace?: "matchSetup.format" | "lineup.format";
+  /** SPORT-01: only this sport's formats are offered. Omitted means football. */
+  sport?: Sport;
 }
 
 export function FormatSelector({
   value,
   onChange,
   i18nNamespace = "matchSetup.format",
+  sport,
 }: FormatSelectorProps) {
   const t = useTranslations(i18nNamespace);
+  const formatLabel = useFormatLabel();
+  const formats = getSportProfile(sport).formats;
 
   return (
     <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
-      {ALL_FORMATS.map((format) => {
+      {formats.map((format) => {
         const isSelected = format === value;
         const fieldCount = FORMAT_FIELD_COUNT[format];
 
@@ -42,7 +49,7 @@ export function FormatSelector({
               selected={isSelected}
               className="text-base font-bold leading-none tracking-tight"
             >
-              {format}
+              {formatLabel(format)}
             </SelectedLabel>
             {/* 13px is the type floor (DESIGN.md §3). */}
             <span className={cn("text-[13px] font-medium leading-none", !isSelected && "text-fp-ink-2")}>

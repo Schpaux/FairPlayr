@@ -363,6 +363,21 @@
   stroke: none;
 }
 
+/* SPORT-01: handball court lines, same chalk as the pitch, a little bolder. */
+.courtArea {
+  stroke-width: 2;
+}
+
+.courtFreeThrow {
+  stroke-width: 2;
+  stroke-dasharray: 6 5;
+}
+
+.courtGoal {
+  fill: var(--fp-grass-line);
+  stroke: none;
+}
+
 .pitchSpot {
   fill: var(--fp-grass-line);
   stroke: none;

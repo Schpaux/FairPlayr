@@ -17,6 +17,7 @@
 
 import { useLayoutEffect, useState, type RefObject } from "react";
 import styles from "@/components/live/LiveScreen.module.css";
+import type { PlayingSurface } from "@/domain/sport";
 
 export interface PitchLineInset {
   /** Unused since UI-PITCH-04: the touchlines run off the top edge. */
@@ -63,12 +64,19 @@ export function PitchMarkings({
   width,
   height,
   inset = LIVE_LINE_INSET,
+  surface = "football-pitch",
 }: {
   width: number;
   height: number;
   inset?: PitchLineInset;
+  /** SPORT-01: "handball-court" draws handball lines on the same palette. */
+  surface?: PlayingSurface;
 }) {
   if (!width || !height) return null;
+
+  if (surface === "handball-court") {
+    return <HandballCourtMarkings width={width} height={height} inset={inset} />;
+  }
 
   const x0 = inset.left;
   const x1 = width - inset.right;
@@ -104,6 +112,65 @@ export function PitchMarkings({
       <rect x={cx - boxW / 2} y={y1 - boxH} width={boxW} height={boxH} />
       <rect x={cx - sixW / 2} y={y1 - sixH} width={sixW} height={sixH} />
       <path d={`M${cx - arc * 0.62} ${y1 - boxH} A${arc} ${arc} 0 0 1 ${cx + arc * 0.62} ${y1 - boxH}`} />
+    </svg>
+  );
+}
+
+/**
+ * SPORT-01: our half of a handball court, same orientation and palette as the
+ * football pitch (no mowing stripes, so it does not read as grass): halfway
+ * line at the top, our goal line at the bottom, the goal area (6 m), the
+ * dashed free-throw line (9 m), the 7 m line and the goalkeeper's 4 m mark.
+ * Distances follow the court (20 m wide); when the half is short the scale
+ * shrinks so the 9 m line stays below the halfway line.
+ */
+function HandballCourtMarkings({
+  width,
+  height,
+  inset,
+}: {
+  width: number;
+  height: number;
+  inset: PitchLineInset;
+}) {
+  const x0 = inset.left;
+  const x1 = width - inset.right;
+  const y1 = height - inset.bottom;
+  const pw = x1 - x0;
+  const cx = x0 + pw / 2;
+  const cy = Math.min(HALFWAY_LINE_Y, y1 / 2);
+  // Metres to px: the court is 20 m wide; keep 9 m + a margin under the halfway line.
+  const m = Math.max(0.1, Math.min(pw / 20, (y1 - cy) / 11));
+  const halfW = pw / 2;
+  const post = 1.5 * m;
+
+  // A goal-area style line: quarter circles of radius r around each post,
+  // joined by a straight line, cut by the sidelines where they reach them.
+  const areaLine = (r: number) => {
+    const reach = halfW - post;
+    const start =
+      post + r <= halfW
+        ? { x: cx - post - r, y: y1 }
+        : { x: x0, y: y1 - Math.sqrt(Math.max(0, r * r - reach * reach)) };
+    const end = { x: 2 * cx - start.x, y: start.y };
+    return `M${start.x} ${start.y}A${r} ${r} 0 0 1 ${cx - post} ${y1 - r}H${cx + post}A${r} ${r} 0 0 1 ${end.x} ${end.y}`;
+  };
+
+  return (
+    <svg
+      className={styles.pitchLines}
+      viewBox={`0 0 ${width} ${height}`}
+      data-pitch-markings
+      data-surface="handball-court"
+      aria-hidden
+    >
+      <path d={`M${x0} 0V${y1}H${x1}V0`} />
+      <path d={`M${x0} ${cy}H${x1}`} />
+      <path className={styles.courtArea} d={areaLine(6 * m)} />
+      <path className={styles.courtFreeThrow} d={areaLine(9 * m)} />
+      <path d={`M${cx - 0.5 * m} ${y1 - 7 * m}H${cx + 0.5 * m}`} />
+      <path d={`M${cx - 0.2 * m} ${y1 - 4 * m}H${cx + 0.2 * m}`} />
+      <rect className={styles.courtGoal} x={cx - post} y={y1 - 2} width={post * 2} height={4} />
     </svg>
   );
 }

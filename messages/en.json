@@ -244,6 +244,7 @@
     },
     "actions": {
       "createTeam": "Create Team",
+      "newTeam": "Create new team",
       "deleteTeam": "Delete Team",
       "addPlayer": "Add Player",
       "moveUp": "Move player up",
@@ -642,7 +643,8 @@
         "pause": "Stop the clock, {clock}",
         "resume": "Start the clock, {clock}",
         "done": "{phase}, {clock}",
-        "stoppage": "{regular} minutes plus {minutes} minutes {seconds} seconds of stoppage time"
+        "stoppage": "{regular} minutes plus {minutes} minutes {seconds} seconds of stoppage time",
+        "kickoffHandball": "Start the clock at throw-off"
       },
       "score": {
         "label": "Score: us {us}, them {them}",
@@ -730,7 +732,9 @@
         "suggestionLabel": "Select {out} to substitute",
         "idleSmall": "The number is total playing time. The ring is time since the last rest.",
         "idleText": "Tap a player, then one on the bench",
-        "idleNoBench": "No substitutes in this match"
+        "idleNoBench": "No substitutes in this match",
+        "kickoffHandball": "Throw-off",
+        "kickoffTextHandball": "Start at throw-off"
       },
       "token": {
         "number": ", number {number}",
@@ -738,7 +742,8 @@
         "minutes": ", {minutes} minutes in total",
         "watch": ", keep an eye on",
         "act": ", should rest",
-        "critical": ", needs rest"
+        "critical": ", needs rest",
+        "keeperHandball": ", goalkeeper"
       },
       "bench": {
         "label": "Bench",
@@ -1007,6 +1012,7 @@
     "allPlanned": "All planned matches",
     "retry": "Try again",
     "pendingSync": "Waiting to sync",
+    "pendingSportSupport": "Waiting for server support for handball",
     "scoreA11y": "{scoreFor} to {scoreAgainst}"
   },
   "lineup": {
@@ -1490,6 +1496,53 @@
         "play": "Play demonstration",
         "pause": "Pause demonstration"
       }
+    }
+  },
+  "sport": {
+    "label": "Sport",
+    "football": "Football",
+    "handball": "Handball",
+    "formats": {
+      "hb6": "6-a-side"
+    },
+    "formations": {
+      "hb6-wings-backs-pivot": "With pivot",
+      "hb6-wings-three-backs": "With centre back"
+    },
+    "positions": {
+      "gk": "GK",
+      "lw": "LW",
+      "lb": "LB",
+      "cb": "CB",
+      "rb": "RB",
+      "rw": "RW",
+      "pivot": "P"
+    },
+    "positionNames": {
+      "gk": "Goalkeeper",
+      "lw": "Left wing",
+      "lb": "Left back",
+      "cb": "Centre back",
+      "rb": "Right back",
+      "rw": "Right wing",
+      "pivot": "Pivot"
+    },
+    "matchLabel": "{sport} · {format}",
+    "teamSport": {
+      "value": "Sport: {sport}",
+      "title": "Sport",
+      "help": "Can be corrected until the team's first match is saved.",
+      "locked": "Locked after the team's first match. Earlier matches keep their sport, format and match length.",
+      "checking": "Checking whether the team has matches …",
+      "changed": "Sport changed to {sport}."
+    },
+    "errors": {
+      "notSupported": "Handball is not ready on the server yet. The team was not created. Try again later.",
+      "locked": "The sport cannot be changed after the team's first match.",
+      "offline": "The sport can only be changed online."
+    },
+    "sync": {
+      "waitingForServer": "Waiting for server support for handball. The match is saved on this device and is sent when the server is ready."
     }
   }
 }

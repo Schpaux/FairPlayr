@@ -1,4 +1,5 @@
 import type { Player, Team } from "@/domain/team";
+import { isSport, type Sport } from "@/domain/sport";
 import {
   classifyVersion,
   reportNewerStoredVersion,
@@ -30,6 +31,8 @@ export interface MinimalPlayer {
 export interface MirroredTeam {
   id: string;
   name: string;
+  /** SPORT-01: kept so an offline match setup uses the team's sport. Missing = football. */
+  sport?: Sport;
   players: MinimalPlayer[];
 }
 
@@ -96,6 +99,7 @@ export function mirroredTeamToTeam(team: MirroredTeam, savedAt: string): Team {
   return {
     id: team.id,
     name: team.name,
+    ...(team.sport ? { sport: team.sport } : {}),
     players: team.players.map((player) => fromMinimalPlayer(player, savedAt)),
     createdAt: savedAt,
     updatedAt: savedAt,
@@ -106,7 +110,12 @@ function readMirroredTeam(value: unknown): MirroredTeam | null {
   if (!isRecord(value) || typeof value.id !== "string" || !value.id || typeof value.name !== "string") {
     return null;
   }
-  return { id: value.id, name: value.name, players: readMinimalPlayers(value.players) };
+  return {
+    id: value.id,
+    name: value.name,
+    ...(isSport(value.sport) ? { sport: value.sport } : {}),
+    players: readMinimalPlayers(value.players),
+  };
 }
 
 function readMirror(value: unknown, userId: string): CloudTeamMirror | null {
@@ -182,6 +191,7 @@ export function saveMirroredTeams(userId: string, teams: Team[]): boolean {
     teams: teams.map((team) => ({
       id: team.id,
       name: team.name,
+      ...(team.sport ? { sport: team.sport } : {}),
       players: team.players.map(toMinimalPlayer),
     })),
   }));
@@ -189,7 +199,12 @@ export function saveMirroredTeams(userId: string, teams: Team[]): boolean {
 
 /** Updates one mirrored team (after a successful edit). Never throws. */
 export function upsertMirroredTeam(userId: string, team: Team): boolean {
-  const minimal: MirroredTeam = { id: team.id, name: team.name, players: team.players.map(toMinimalPlayer) };
+  const minimal: MirroredTeam = {
+    id: team.id,
+    name: team.name,
+    ...(team.sport ? { sport: team.sport } : {}),
+    players: team.players.map(toMinimalPlayer),
+  };
   return writeMirror(userId, (previous) => {
     const teams = previous?.teams ?? [];
     const index = teams.findIndex((item) => item.id === team.id);

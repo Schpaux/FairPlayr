@@ -19,6 +19,7 @@ import {
   type MatchConfig,
   type MatchSetupPrefs,
 } from "@/domain/match";
+import { getMatchSport, type Sport } from "@/domain/sport";
 
 export interface StoredSetupSnapshot {
   config: MatchConfig;
@@ -40,6 +41,12 @@ export interface InitialSetupOptions {
    * Default `false`: the squad starts empty.
    */
   preselectSquad?: boolean;
+  /**
+   * SPORT-01: the team's sport. A draft of another sport is not resumed (the
+   * sport was corrected before the first match), and a new setup gets this
+   * sport's format. Omitted means football, as before.
+   */
+  sport?: Sport;
 }
 
 /**
@@ -64,11 +71,15 @@ export function chooseInitialSetup(
 
   // An ended match, a draft for another team or no stored setup at all: the
   // previous configuration is history, so the team defaults win.
-  if (stored?.status === "draft" && stored.config.teamId === teamId) {
+  if (
+    stored?.status === "draft" &&
+    stored.config.teamId === teamId &&
+    (options.sport === undefined || getMatchSport(stored.config) === options.sport)
+  ) {
     return { kind: "resume", setup: reconcileWithTeam(stored.config, teamPlayerIds) };
   }
 
-  const fresh = createMatchSetupWithPrefs(teamId, prefs);
+  const fresh = createMatchSetupWithPrefs(teamId, prefs, options.sport);
   return {
     kind: "fresh",
     setup: options.preselectSquad ? preselectSquad(fresh, teamPlayerIds) : fresh,

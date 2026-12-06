@@ -1,4 +1,5 @@
 import "server-only";
+import type { MatchFormat } from "@/domain/match";
 
 export interface MatchSummaryGoalFor {
   minute: number | null;
@@ -63,7 +64,7 @@ export interface MatchSummaryInput {
   dateTime: string | null;
   /** Match venue / location, if available. */
   venue: string | null;
-  format: "3v3" | "5v5" | "7v7" | "9v9" | "11v11" | null;
+  format: MatchFormat | null;
   /** Total scheduled match duration in minutes (from runtime state or setup). */
   matchDurationMinutes: number | null;
   scoreFor: number;

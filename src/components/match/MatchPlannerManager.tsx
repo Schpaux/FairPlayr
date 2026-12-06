@@ -1,6 +1,8 @@
 "use client";
 
 import { FormEvent, useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import type { MatchFormat } from "@/domain/match";
+import { getTeamSport } from "@/domain/team";
 import { CalendarClock, MapPin, Link2Off, RefreshCcw, Users } from "lucide-react";
 import { generateMatchName, isAutoMatchName } from "@/lib/utils/matchName";
 import { useLocale, useTranslations } from "next-intl";
@@ -33,7 +35,7 @@ interface MatchItem {
   opponentName: string | null;
   startsAt: string;
   location: string | null;
-  format?: "3v3" | "5v5" | "7v7" | "9v9" | "11v11";
+  format?: MatchFormat;
   status: "draft" | "upcoming" | "live" | "completed";
   reportEnabled?: boolean;
   reportStatus?: "not_requested" | "pending" | "ready" | "failed";
@@ -345,6 +347,9 @@ export function MatchPlannerManager() {
           startsAt: startsAtIso,
           location,
           status,
+          // SPORT-01: a handball team's match is planned as a 6-er (the
+          // server also falls back to the team's sport).
+          ...(getTeamSport(team) === "handball" ? { format: "hb6", sport: "handball" } : {}),
         }),
       });
 

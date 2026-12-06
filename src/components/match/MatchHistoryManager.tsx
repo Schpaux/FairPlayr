@@ -1,6 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import type { MatchFormat } from "@/domain/match";
+import { getMatchSport } from "@/domain/sport";
+import { useFormatLabel } from "@/components/match/useFormatLabel";
 import { History, ShieldAlert } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useAuth } from "@/components/providers/AuthProvider";
@@ -21,7 +24,7 @@ interface MatchItem {
   opponentName: string | null;
   startsAt: string;
   location: string | null;
-  format?: "3v3" | "5v5" | "7v7" | "9v9" | "11v11";
+  format?: MatchFormat;
   status: "draft" | "upcoming" | "live" | "completed";
   reportEnabled?: boolean;
   reportStatus?: "not_requested" | "pending" | "ready" | "failed";
@@ -33,6 +36,8 @@ interface MatchItem {
   endedAt?: string | null;
   /** Ended on this device; the server does not have the result yet (MATCH-13). */
   pendingSync?: boolean;
+  /** SPORT-01: waiting because the server cannot store a handball match yet. */
+  waitingForSportSupport?: boolean;
 }
 
 /** Planned matches are a glance ahead here; the full list lives on Kamp. */
@@ -54,6 +59,7 @@ export function mergePendingMatches(
     scoreAgainst: record.body.scoreAgainst,
     endedAt: record.endedAt,
     pendingSync: true,
+    waitingForSportSupport: record.waitingFor === "sport_support",
   });
 
   const merged = serverMatches.map((match) => {
@@ -89,6 +95,7 @@ function startsAtMs(match: MatchItem): number {
 
 export function MatchHistoryManager() {
   const t = useTranslations("matchHistory");
+  const formatLabel = useFormatLabel();
   const common = useTranslations("common");
   const locale = useLocale();
   const auth = useAuth();
@@ -254,7 +261,15 @@ export function MatchHistoryManager() {
       match.location,
       showTeamName ? teamNameById.get(match.teamId) : null,
       match.source === "spond" ? "Spond" : null,
-      match.pendingSync ? t("pendingSync") : null,
+      // SPORT-01: a handball match says so; football rows are unchanged.
+      match.format && getMatchSport({ format: match.format }) === "handball"
+        ? formatLabel(match.format, { withSport: true })
+        : null,
+      match.waitingForSportSupport
+        ? t("pendingSportSupport")
+        : match.pendingSync
+          ? t("pendingSync")
+          : null,
     ]
       .filter(Boolean)
       .join(" · ");

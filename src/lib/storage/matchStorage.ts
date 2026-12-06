@@ -6,6 +6,8 @@ import {
   type MatchFormat,
   type MatchConfig,
 } from "@/domain/match";
+import { ALL_FORMATS } from "@/domain/match";
+import { sportOfFormat } from "@/domain/sport";
 import {
   classifyVersion,
   isStorageNewerVersionError,
@@ -129,7 +131,8 @@ function readNumber(v: unknown): number | null {
   return typeof v === "number" && isFinite(v) ? v : null;
 }
 
-const VALID_FORMATS: MatchFormat[] = ["3v3", "5v5", "7v7", "9v9", "11v11"];
+// SPORT-01: every format of every sport, so a handball setup ("hb6") is kept.
+const VALID_FORMATS: readonly MatchFormat[] = ALL_FORMATS;
 const VALID_STATUSES: MatchStatus[] = ["draft", "active", "ended"];
 
 function toValidMatchConfig(v: unknown): MatchConfig | null {
@@ -184,6 +187,9 @@ function toValidMatchConfig(v: unknown): MatchConfig | null {
   return {
     id,
     teamId,
+    // SPORT-01: the format decides the sport (a setup stored before SPORT-01
+    // has no sport and a football format, so it stays football).
+    sport: sportOfFormat(format as MatchFormat),
     format: format as MatchFormat,
     reportEnabled,
     formationId,
@@ -417,6 +423,8 @@ export function activateMatch(
   serverLink: StoredMatchServerLink | null = null
 ): void {
   writeEnvelope(config, "active", serverMatchId, serverLink, null);
+  // SPORT-01: the team's sport is locked from its first started match.
+  markTeamHasStartedMatch(config.teamId);
 }
 
 /**
@@ -582,4 +590,41 @@ function writeEnvelope(
   // "not saved".
   setItemOrThrow(MATCH_SETUP_KEY, JSON.stringify(envelope), STORAGE_VERSION);
   notifyMatchSetupChanged();
+}
+
+// ── SPORT-01: teams that have started a match on this device ────────────────
+
+const TEAMS_WITH_MATCHES_KEY = "fairplayr.teamsWithMatches.v1";
+
+function readTeamsWithMatches(): string[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const parsed = JSON.parse(window.localStorage.getItem(TEAMS_WITH_MATCHES_KEY) ?? "[]") as unknown;
+    return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Never throws: a failed write only means the lock also relies on the other signals. */
+function markTeamHasStartedMatch(teamId: string): void {
+  if (typeof window === "undefined") return;
+  const ids = readTeamsWithMatches();
+  if (ids.includes(teamId)) return;
+  try {
+    window.localStorage.setItem(TEAMS_WITH_MATCHES_KEY, JSON.stringify([...ids, teamId]));
+  } catch {
+    // Quota: ignored, see above.
+  }
+}
+
+/**
+ * SPORT-01: whether this device knows of a saved match for the team: one it
+ * started here (also after later matches replaced it), or the stored setup of
+ * an active or ended match. Cloud teams are checked on the server as well.
+ */
+export function hasLocalSavedMatchForTeam(teamId: string): boolean {
+  if (readTeamsWithMatches().includes(teamId)) return true;
+  const stored = getStoredMatchSetup();
+  return Boolean(stored && stored.status !== "draft" && stored.config.teamId === teamId);
 }

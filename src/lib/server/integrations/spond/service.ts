@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { readTeamSport } from "@/lib/server/teams/teamSport";
 import { decryptJson, encryptJson } from "@/lib/server/integrations/spond/crypto";
 import { IntegrationError } from "@/lib/server/integrations/spond/errors";
 import { toAccountLabel, toNormalizedEvent, toNormalizedGroup, toNormalizedMembers } from "@/lib/server/integrations/spond/mapper";
@@ -400,6 +401,7 @@ const STAFF_KEYWORDS = [
   "trener",
   "hjelpetrener",
   "keepertrener",
+  "målvakttrener",
   "coach",
   "assistant coach",
   "lagleder",
@@ -1044,6 +1046,12 @@ export async function importSpondEventToMatch(
     throw new IntegrationError("EVENT_MISSING_START", "Arrangementet mangler tidspunkt og kan ikke importeres.", 400);
   }
 
+  // SPORT-01: the match gets the FairPlayr team's sport, never one read
+  // from Spond. A football team's insert is unchanged (column defaults); a
+  // handball team's match is created as 6-er (the database derives its sport
+  // from the format).
+  const teamSport = await readTeamSport(supabase, teamId);
+
   const { data: createdMatch, error: createMatchError } = await supabase
     .from("matches")
     .insert({
@@ -1053,11 +1061,21 @@ export async function importSpondEventToMatch(
       location: selected.location,
       status: "upcoming",
       created_by: userId,
+      ...(teamSport === "handball" ? { format: "hb6" } : {}),
     })
     .select("id, team_id, title, starts_at")
     .single<MatchInsertRow>();
 
   if (createMatchError) {
+    // SPORT-01: a database without handball refuses "hb6"; the event is
+    // then not imported at all, never as a football match.
+    if (teamSport === "handball" && createMatchError.code === "23514") {
+      throw new IntegrationError(
+        "SPORT_NOT_SUPPORTED",
+        "Serveren støtter ikke håndball ennå. Arrangementet ble ikke importert.",
+        409
+      );
+    }
     throw new IntegrationError("MATCH_CREATE_FAILED", createMatchError.message, 500);
   }
 

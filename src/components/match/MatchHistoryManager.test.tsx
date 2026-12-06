@@ -258,4 +258,45 @@ describe("MatchHistoryManager (C4)", () => {
       expect(screen.getByTestId("history-row-match-a").textContent).toContain("2–1");
     });
   });
+
+  // SPORT-01: a handball match says so, and one the server cannot store yet
+  // is marked as waiting for handball support, never shown as synced.
+  describe("handball (SPORT-01)", () => {
+    const handballInfo = {
+      teamId: "team-1",
+      title: "Kamp – 6. des 10:00",
+      startsAt: "2026-12-06T09:00:00.000Z",
+      format: "hb6" as const,
+    };
+    const handballLabel = `${no.sport.handball} · ${no.sport.formats.hb6}`;
+
+    it("labels a handball match from the server; football rows stay unchanged", async () => {
+      serve([match("hb-1", { format: "hb6", scoreFor: 18, scoreAgainst: 15 }), match("fb-1")]);
+      renderHistory();
+
+      const handball = await screen.findByTestId("history-row-hb-1");
+      expect(handball.textContent).toContain(handballLabel);
+      expect(handball.textContent).toContain("18–15");
+      expect(screen.getByTestId("history-row-fb-1").textContent).not.toContain(no.sport.handball);
+    });
+
+    it("marks a handball match the server cannot store yet as waiting for handball support", async () => {
+      savePendingMatchCompletion({
+        matchId: "local-hb",
+        body: { status: "completed", scoreFor: 12, scoreAgainst: 10, reportEnabled: false, runtimeState: null },
+        endedAt: "2026-12-06T09:45:00.000Z",
+        userId: "user-1",
+        info: handballInfo,
+        needsCreate: true,
+        waitingFor: "sport_support",
+      });
+      serve([]);
+      renderHistory();
+
+      const row = await screen.findByTestId("history-row-local-hb");
+      expect(row.textContent).toContain(handballLabel);
+      expect(row.textContent).toContain(no.matchHistory.pendingSportSupport);
+      expect(row.textContent).not.toContain(no.matchHistory.pendingSync);
+    });
+  });
 });

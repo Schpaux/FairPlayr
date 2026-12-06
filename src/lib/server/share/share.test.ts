@@ -662,3 +662,39 @@ describe("public summary: player ids (AI-ID-01)", () => {
     for (const log of logs) log.mockRestore();
   });
 });
+
+describe("SPORT-01 pilot: no public share for handball", () => {
+  function handballTables() {
+    const tables = matchTables();
+    tables.matches[0].format = "hb6";
+    return tables;
+  }
+
+  it("refuses to share a handball match, also by a direct call", async () => {
+    const tables = handballTables();
+    const supabase = fakeSupabase(tables);
+
+    await expect(
+      saveMatchShare(supabase, "coach", MATCH_ID, { live: true, token: DEVICE_TOKEN })
+    ).rejects.toMatchObject({ code: "SHARE_NOT_AVAILABLE", status: 409 });
+    await expect(
+      saveMatchShare(supabase, "coach", MATCH_ID, { live: false, summary: true })
+    ).rejects.toMatchObject({ code: "SHARE_NOT_AVAILABLE" });
+    expect(tables.match_shares).toHaveLength(0);
+  });
+
+  it("shows no share for a handball match, even when an old row exists", async () => {
+    const tables = handballTables();
+    tables.match_shares.push({ match_id: MATCH_ID, token: DEVICE_TOKEN, live: true, summary: false });
+    const { getMatchShare } = await import("@/lib/server/share/service");
+
+    const result = await getMatchShare(fakeSupabase(tables), "coach", MATCH_ID);
+    expect(result.share).toBeNull();
+  });
+
+  it("still shares a football match as before", async () => {
+    const tables = matchTables();
+    const shared = await saveMatchShare(fakeSupabase(tables), "coach", MATCH_ID, { live: true, token: DEVICE_TOKEN });
+    expect(shared.share).not.toBeNull();
+  });
+});

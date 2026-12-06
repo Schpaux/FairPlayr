@@ -307,11 +307,129 @@ describe("TeamManager player list (UI-TEAM-01)", () => {
     renderWithIntl(<TeamManager />);
     fireEvent.click(screen.getByRole("button", { name: no.team.teamSettings }));
     fireEvent.click(await screen.findByRole("button", { name: no.common.edit }));
+    fireEvent.click(screen.getByRole("button", { name: no.team.actions.newTeam }));
 
     const ids = [...document.querySelectorAll("input")].map((input) => input.id);
     expect(ids.length).toBeGreaterThanOrEqual(3);
     expect(ids.every(Boolean)).toBe(true);
     expect(new Set(ids).size).toBe(ids.length);
     expect(screen.getAllByLabelText(no.team.forms.teamNameLabel)).toHaveLength(2);
+  });
+});
+
+describe("TeamManager sport (SPORT-01)", () => {
+  const extra = workspace as typeof workspace & {
+    createTeam: ReturnType<typeof vi.fn>;
+    setTeamSport: ReturnType<typeof vi.fn>;
+    renameTeam: ReturnType<typeof vi.fn>;
+  };
+
+  beforeEach(() => {
+    extra.createTeam = vi.fn(() => Promise.resolve(team));
+    extra.setTeamSport = vi.fn(() => Promise.resolve({ ...team, sport: "handball" }));
+    extra.renameTeam = vi.fn(() => Promise.resolve(team));
+    delete team.sport;
+  });
+
+  async function openSettings({ edit = true } = {}) {
+    renderWithIntl(<TeamManager />);
+    fireEvent.click(screen.getByRole("button", { name: no.team.teamSettings }));
+    const section = within(await screen.findByTestId("team-sport"));
+    if (edit) fireEvent.click(section.getByRole("button", { name: no.common.edit }));
+    return section;
+  }
+
+  it("shows the sport as text, and no sport choice until «Opprett nytt lag»", async () => {
+    team.sport = "handball";
+    const section = await openSettings({ edit: false });
+
+    section.getByText("Idrett: Håndball");
+    expect(screen.queryByRole("radio")).toBeNull();
+    expect(screen.queryByRole("button", { name: no.team.actions.createTeam })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: no.team.actions.newTeam }));
+    // One sport choice (Fotball, Håndball), in the new-team form only.
+    expect(screen.getAllByRole("radio")).toHaveLength(2);
+  });
+
+  it("creates a handball team when the coach picks Håndball", async () => {
+    renderWithIntl(<TeamManager />);
+    fireEvent.click(screen.getByRole("button", { name: no.team.teamSettings }));
+    fireEvent.click(screen.getByRole("button", { name: no.team.actions.newTeam }));
+
+    const createForm = screen.getByRole("button", { name: no.team.actions.createTeam }).closest("form")!;
+    const form = within(createForm);
+    fireEvent.change(form.getByLabelText(no.team.forms.teamNameLabel), { target: { value: "Håndball J10" } });
+    fireEvent.click(form.getByRole("radio", { name: no.sport.handball }));
+    fireEvent.submit(createForm);
+
+    await waitFor(() => expect(extra.createTeam).toHaveBeenCalledWith("Håndball J10", { sport: "handball" }));
+  });
+
+  it("lets the sport be corrected before the team's first match", async () => {
+    const section = await openSettings();
+
+    const handball = await section.findByRole("radio", { name: no.sport.handball });
+    expect((section.getByRole("radio", { name: no.sport.football }) as HTMLInputElement).checked).toBe(true);
+    section.getByText(no.sport.teamSport.help);
+
+    fireEvent.click(handball);
+    expect(extra.setTeamSport).not.toHaveBeenCalled();
+    fireEvent.click(section.getByRole("button", { name: no.common.save }));
+    await waitFor(() =>
+      expect(extra.setTeamSport).toHaveBeenCalledWith("team-1", "handball", { hasSavedMatch: false })
+    );
+  });
+
+  it("locks the sport once the team has a saved match on this device", async () => {
+    window.localStorage.setItem("fairplayr.teamsWithMatches.v1", JSON.stringify(["team-1"]));
+    team.sport = "handball";
+    const section = await openSettings({ edit: false });
+    section.getByText("Idrett: Håndball");
+    fireEvent.click(section.getByRole("button", { name: no.common.edit }));
+
+    await section.findByText(no.sport.teamSport.locked);
+    expect(section.queryByRole("radio")).toBeNull();
+    expect(extra.setTeamSport).not.toHaveBeenCalled();
+  });
+
+  it("shows a clear message when the server cannot store handball yet", async () => {
+    extra.createTeam.mockRejectedValueOnce(new Error("SPORT_NOT_SUPPORTED"));
+    renderWithIntl(<TeamManager />);
+    fireEvent.click(screen.getByRole("button", { name: no.team.teamSettings }));
+    fireEvent.click(screen.getByRole("button", { name: no.team.actions.newTeam }));
+
+    const createForm = screen.getByRole("button", { name: no.team.actions.createTeam }).closest("form")!;
+    const form = within(createForm);
+    fireEvent.change(form.getByLabelText(no.team.forms.teamNameLabel), { target: { value: "Håndball J10" } });
+    fireEvent.click(form.getByRole("radio", { name: no.sport.handball }));
+    fireEvent.submit(createForm);
+
+    await screen.findByText(no.sport.errors.notSupported);
+    // The coach does not have to type it all again.
+    expect((form.getByLabelText(no.team.forms.teamNameLabel) as HTMLInputElement).value).toBe("Håndball J10");
+    expect((form.getByRole("radio", { name: no.sport.handball }) as HTMLInputElement).checked).toBe(true);
+  });
+
+  it("asks the server again when the network comes back, and then lets the sport be corrected", async () => {
+    workspace.mode = "cloud";
+    const fetchMock = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValue(Response.json({ matches: [] }));
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      const section = await openSettings();
+      await section.findByText(no.sport.teamSport.checking);
+      await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+
+      window.dispatchEvent(new Event("online"));
+
+      await section.findByRole("radio", { name: no.sport.handball });
+      section.getByText(no.sport.teamSport.help);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

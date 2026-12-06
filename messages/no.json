@@ -244,6 +244,7 @@
     },
     "actions": {
       "createTeam": "Opprett lag",
+      "newTeam": "Opprett nytt lag",
       "deleteTeam": "Slett lag",
       "addPlayer": "Legg til spiller",
       "moveUp": "Flytt spiller opp",
@@ -642,7 +643,8 @@
         "pause": "Stopp klokka, {clock}",
         "resume": "Start klokka, {clock}",
         "done": "{phase}, {clock}",
-        "stoppage": "{regular} minutter pluss {minutes} minutter {seconds} sekunder overtid"
+        "stoppage": "{regular} minutter pluss {minutes} minutter {seconds} sekunder overtid",
+        "kickoffHandball": "Start klokka ved avkast"
       },
       "score": {
         "label": "Stilling: oss {us}, dem {them}",
@@ -730,7 +732,9 @@
         "suggestionLabel": "Velg {out} for bytte",
         "idleSmall": "Tallet er total spilletid. Ringen er tid siden siste hvile.",
         "idleText": "Trykk en spiller, så en på benken",
-        "idleNoBench": "Ingen innbyttere i denne kampen"
+        "idleNoBench": "Ingen innbyttere i denne kampen",
+        "kickoffHandball": "Avkast",
+        "kickoffTextHandball": "Start ved avkast"
       },
       "token": {
         "number": ", nummer {number}",
@@ -738,7 +742,8 @@
         "minutes": ", {minutes} minutter totalt",
         "watch": ", følg med",
         "act": ", bør hvile",
-        "critical": ", trenger hvile"
+        "critical": ", trenger hvile",
+        "keeperHandball": ", målvakt"
       },
       "bench": {
         "label": "Benk",
@@ -1007,6 +1012,7 @@
     "allPlanned": "Alle planlagte kamper",
     "retry": "Prøv igjen",
     "pendingSync": "Venter på synkronisering",
+    "pendingSportSupport": "Venter på serverstøtte for håndball",
     "scoreA11y": "{scoreFor} mot {scoreAgainst}"
   },
   "lineup": {
@@ -1490,6 +1496,53 @@
         "play": "Spill av demonstrasjonen",
         "pause": "Sett demonstrasjonen på pause"
       }
+    }
+  },
+  "sport": {
+    "label": "Idrett",
+    "football": "Fotball",
+    "handball": "Håndball",
+    "formats": {
+      "hb6": "6-er"
+    },
+    "formations": {
+      "hb6-wings-backs-pivot": "Med strek",
+      "hb6-wings-three-backs": "Med midtback"
+    },
+    "positions": {
+      "gk": "MV",
+      "lw": "VK",
+      "lb": "VB",
+      "cb": "MB",
+      "rb": "HB",
+      "rw": "HK",
+      "pivot": "ST"
+    },
+    "positionNames": {
+      "gk": "Målvakt",
+      "lw": "Venstre kant",
+      "lb": "Venstre back",
+      "cb": "Midtback",
+      "rb": "Høyre back",
+      "rw": "Høyre kant",
+      "pivot": "Strek"
+    },
+    "matchLabel": "{sport} · {format}",
+    "teamSport": {
+      "value": "Idrett: {sport}",
+      "title": "Idrett",
+      "help": "Kan rettes til lagets første kamp er lagret.",
+      "locked": "Låst etter lagets første kamp. Gamle kamper beholder idrett, spillform og kamplengde.",
+      "checking": "Sjekker om laget har kamper …",
+      "changed": "Idrett endret til {sport}."
+    },
+    "errors": {
+      "notSupported": "Håndball er ikke klart på serveren ennå. Laget ble ikke opprettet. Prøv igjen senere.",
+      "locked": "Idretten kan ikke endres etter lagets første kamp.",
+      "offline": "Idretten kan bare endres med nett."
+    },
+    "sync": {
+      "waitingForServer": "Venter på serverstøtte for håndball. Kampen er lagret på enheten og sendes når serveren er klar."
     }
   }
 }

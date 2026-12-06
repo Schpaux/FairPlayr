@@ -16,6 +16,8 @@ interface DurationPickerProps {
   /** A valid custom length: minutes per half with two halves, else in total. */
   onCustomChange: (halves: 1 | 2, minutesPerPeriod: number) => void;
   onHalvesChange: (halves: 1 | 2) => void;
+  /** SPORT-01: the sport's presets; omitted means every preset (football). */
+  presets?: readonly MatchDurationPresetId[];
 }
 
 /** A whole number in range, or null for anything else (empty, "1e2", "18.5"). */
@@ -39,6 +41,7 @@ export function DurationPicker({
   onPresetChange,
   onCustomChange,
   onHalvesChange,
+  presets = ALL_DURATION_PRESETS,
 }: DurationPickerProps) {
   const t = useTranslations("matchSetup.duration");
   const uid = useId();
@@ -94,7 +97,7 @@ export function DurationPicker({
 
       {/* Preset buttons */}
       <div className="flex flex-wrap gap-2">
-        {ALL_DURATION_PRESETS.map((presetId) => {
+        {presets.map((presetId) => {
           const preset = MATCH_DURATION_PRESETS[presetId];
           const isSelected = value.mode === "preset" && value.presetId === presetId;
           const minutesLabel =

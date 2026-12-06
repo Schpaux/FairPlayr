@@ -5,6 +5,7 @@ import {
   renamePlayer,
   renameTeam,
   reorderPlayer,
+  setTeamSport,
   type Team,
 } from "@/domain/team";
 import {
@@ -68,9 +69,13 @@ export function createLocalTeamRepository(): TeamRepository {
 
       return setStoredActiveTeamId(teamId);
     },
-    async createTeam(name) {
-      const team = createTeam(name);
+    async createTeam(name, options) {
+      const team = createTeam(name, options?.sport);
       return persistTeam(team, true);
+    },
+    async setTeamSport(teamId, sport, context) {
+      const team = readTeamOrThrow(teamId);
+      return persistTeam(setTeamSport(team, sport, context.hasSavedMatch));
     },
     async deleteTeam(teamId) {
       const teams = getStoredTeams();

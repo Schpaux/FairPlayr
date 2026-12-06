@@ -36,6 +36,9 @@ import {
 import type { MatchConfig } from "@/domain/match";
 import { plannedShareLineup } from "@/domain/matchShare";
 import { chooseInitialSetup } from "@/domain/matchSetupInit";
+import { getTeamSport } from "@/domain/team";
+import { getMatchSport, getSportProfile } from "@/domain/sport";
+import { useFormatLabel } from "@/components/match/useFormatLabel";
 import styles from "@/components/live/LiveScreen.module.css";
 import {
   discardMatchSetupDraft,
@@ -109,6 +112,8 @@ function SettingLabel({ children }: { children: React.ReactNode }) {
 
 export function MatchSetupManager() {
   const t = useTranslations("matchSetup");
+  const tSport = useTranslations("sport");
+  const formatLabel = useFormatLabel();
   const uid = useId();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -175,7 +180,7 @@ export function MatchSetupManager() {
       getTeamMatchPrefs(team.id),
       team.id,
       team.players.map((p) => p.id),
-      { preselectSquad: true }
+      { preselectSquad: true, sport: getTeamSport(team) }
     );
     if (initial.kind === "active") return;
 
@@ -238,7 +243,7 @@ export function MatchSetupManager() {
       getTeamMatchPrefs(team.id),
       team.id,
       team.players.map((p) => p.id),
-      { preselectSquad: true }
+      { preselectSquad: true, sport: getTeamSport(team) }
     );
     if (initial.kind !== "fresh") return;
     setSetup(initial.setup);
@@ -537,8 +542,12 @@ export function MatchSetupManager() {
       : setup.duration.totalMinutes <= 0
         ? t("footer.blockedDuration")
         : t("footer.blockedLineup");
-  const formationShape =
-    getFormationPresets(setup.format).find((f) => f.id === setup.formationId)?.shape ?? setup.formationId;
+  // SPORT-01: the sport comes from the match itself (set from the team).
+  const sport = getMatchSport(setup);
+  const isHandball = sport === "handball";
+  const formationShape = isHandball
+    ? tSport(`formations.${setup.formationId as "hb6-wings-backs-pivot" | "hb6-wings-three-backs"}`)
+    : getFormationPresets(setup.format).find((f) => f.id === setup.formationId)?.shape ?? setup.formationId;
   const durationSummary =
     setup.duration.halves === 2
       ? t("compact.durationHalves", { halves: 2, minutes: setup.duration.minutesPerHalf })
@@ -574,18 +583,22 @@ export function MatchSetupManager() {
               {t("compact.title")}
             </h2>
             <p className="mt-0.5 text-sm font-medium tabular-nums text-fp-ink-2">
-              <span>{setup.format}</span>
+              <span>{formatLabel(setup.format, { withSport: isHandball })}</span>
               <span aria-hidden> · </span>
               <span className="sr-only">, </span>
               <span>{formationShape}</span>
               <span aria-hidden> · </span>
               <span className="sr-only">, </span>
               <span className="whitespace-nowrap">{durationSummary}</span>
-              <span aria-hidden> · </span>
-              <span className="sr-only">, </span>
-              <span className="whitespace-nowrap">
-                {setup.reportEnabled ? t("compact.reportOn") : t("compact.reportOff")}
-              </span>
+              {isHandball ? null : (
+                <>
+                  <span aria-hidden> · </span>
+                  <span className="sr-only">, </span>
+                  <span className="whitespace-nowrap">
+                    {setup.reportEnabled ? t("compact.reportOn") : t("compact.reportOff")}
+                  </span>
+                </>
+              )}
             </p>
           </div>
           <Button
@@ -604,7 +617,7 @@ export function MatchSetupManager() {
             <div className="space-y-5 p-4">
               <div>
                 <SettingLabel>{t("sections.format")}</SettingLabel>
-                <FormatSelector value={setup.format} onChange={handleFormatChange} />
+                <FormatSelector value={setup.format} onChange={handleFormatChange} sport={sport} />
               </div>
               <div>
                 <SettingLabel>{t("sections.formation")}</SettingLabel>
@@ -621,10 +634,14 @@ export function MatchSetupManager() {
                   onPresetChange={handleDurationPresetChange}
                   onCustomChange={handleDurationChange}
                   onHalvesChange={handleHalvesChange}
+                  presets={getSportProfile(sport).durationPresets}
                 />
               </div>
             </div>
 
+            {/* SPORT-01 pilot: no AI report for handball, so no switch. */}
+            {isHandball ? null : (
+              <>
             {/* The whole row is the switch's target (DESIGN.md §4). */}
             <button
               type="button"
@@ -660,17 +677,22 @@ export function MatchSetupManager() {
                 />
               </span>
             </button>
+              </>
+            )}
           </div>
         ) : null}
       </section>
 
-      {/* FEAT-SHARE-01: the public match link, its own card (not the report). */}
-      <SetupSharePanel
-        teamId={team.id}
-        ownerUserId={auth.status === "authenticated" && workspace.mode === "cloud" ? auth.user?.id ?? null : null}
-        plannedMatchId={matchId}
-        plannedLineup={plannedShareLineup(setup)}
-      />
+      {/* FEAT-SHARE-01: the public match link, its own card (not the report).
+          SPORT-01 pilot: handball matches are not shared publicly yet. */}
+      {isHandball ? null : (
+        <SetupSharePanel
+          teamId={team.id}
+          ownerUserId={auth.status === "authenticated" && workspace.mode === "cloud" ? auth.user?.id ?? null : null}
+          plannedMatchId={matchId}
+          plannedLineup={plannedShareLineup(setup)}
+        />
+      )}
 
       {/* 2. Who is here today: compact attendance chips. */}
       <SetupSection id={`${uid}-squad`} title={t("sections.squad")}>
